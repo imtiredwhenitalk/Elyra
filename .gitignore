@@ -9,6 +9,10 @@ apps/desktop/src-tauri/target-validation
 !.env.example
 !.env.prod.example
 
+# Local deployment context and database dumps
+.deploy/
+backups/
+
 # Frontend build output
 **/dist
 **/build

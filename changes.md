@@ -1,3 +1,32 @@
+[200 OK] Added deployment autoconfiguration and OpenCode server context:
+
+Added `infrastructure/deployment/setup.sh`, which detects or accepts the server
+IPv4, optionally configures a Caddy domain/TLS, creates `.env.prod` once with
+random secrets (never printed, mode 600), preserves existing secrets on reruns,
+and always refreshes the gitignored `.deploy/host.env` with IP, domain, website,
+API and health URLs. Non-secret overrides are applied on later runs so switching
+between HTTP and HTTPS keeps `WEB_BIND` consistent.
+
+Added project-level agent guidance for tomorrow's server session: `AGENTS.md`
+(auto-loaded by OpenCode), `opencode.jsonc` with the Ukrainian agent runbook as
+an instruction, `/deploy-next` and `/deploy-status` commands, bilingual
+`docs/*/deploy/AGENT.md` runbooks, and the `DEPLOY_START.md` quick card. Updated
+`.gitignore` for `.deploy/` and `backups/`, plus the EN/UA README and docs
+indexes. No architecture or Compose changes were made.
+
+Files changed: new `infrastructure/deployment/setup.sh`, new `AGENTS.md`, new
+`opencode.jsonc`, new `.opencode/commands/deploy-next.md`, new
+`.opencode/commands/deploy-status.md`, new `docs/en/deploy/AGENT.md`, new
+`docs/ua/deploy/AGENT.md`, new `DEPLOY_START.md`, `.gitignore`, `changes.md`,
+`README.md`, `README.ua.md`, `docs/README.md`, `docs/en/README.md`,
+`docs/ua/README.md`.
+
+Validation: [OK] `bash -n` on the new script; [OK] five isolated run scenarios
+(first run, IP change, switch to TLS, switch back to HTTP, missing TLS domain)
+with no placeholder secrets and unchanged secret values; [OK] JSON parse of
+`opencode.jsonc`; [OK] Markdown link and `git diff --check` audits. The script
+uses only existing deployment inputs; no local Docker daemon was required.
+
 [200 OK] Removed stale "OAuth is next" copy after the 0.5.0 release:
 
 The website's roadmap card and Gmail/Outlook FAQ now describe IMAP OAuth with

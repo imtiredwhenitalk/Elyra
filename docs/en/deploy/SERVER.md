@@ -52,6 +52,11 @@ cp infrastructure/deployment/.env.prod.example infrastructure/deployment/.env.pr
 chmod 600 infrastructure/deployment/.env.prod
 ```
 
+For a guided first run, use
+`bash infrastructure/deployment/setup.sh --ip <SERVER_IP>` instead: it creates
+this file with generated secrets and writes the local `.deploy/host.env` context
+used by OpenCode. See [OpenCode on the server](AGENT.md).
+
 Edit `infrastructure/deployment/.env.prod` and replace every placeholder.
 Generate secrets with:
 

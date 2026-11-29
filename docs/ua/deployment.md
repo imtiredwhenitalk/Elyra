@@ -34,6 +34,8 @@ web (Nginx)
 Шаблон змінних середовища: `infrastructure/deployment/.env.prod.example`.
 Скрипт розгортання: `infrastructure/deployment/deploy.sh`.
 Конфігурація Caddy: `infrastructure/deployment/Caddyfile`.
+Автоконфігурація: `infrastructure/deployment/setup.sh` (див.
+[OpenCode на сервері](deploy/AGENT.md)).
 
 ## Вимоги
 
