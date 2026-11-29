@@ -186,6 +186,8 @@ Release automation lives in `.github/workflows`: `rust.yml` checks both platform
 | [Security](docs/en/security.md) | Keychain, crypto, server trust boundary, threat model, gaps |
 | [Development](docs/en/development.md) | Prerequisites, commands, validation, release process |
 | [Deployment](docs/en/deployment.md) | Production stack, HTTPS, backups, auto-deploy |
+| [Deployment quick card](DEPLOY_START.md) | First-run commands with your server IP |
+| [OpenCode on the server](docs/en/deploy/AGENT.md) | IP/URL context, `/deploy-next`, `/deploy-status` |
 | [Production verification](docs/en/deploy/VERIFY.md) | Pre-deploy checks, HTTPS, restart persistence, backup/restore drill |
 | [Configuration](docs/en/reference/configuration.md) | Every desktop, server, and deploy variable |
 | [Tauri commands](docs/en/reference/tauri-commands.md) | Every command the webview can invoke |

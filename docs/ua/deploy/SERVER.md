@@ -53,6 +53,11 @@ cp infrastructure/deployment/.env.prod.example infrastructure/deployment/.env.pr
 chmod 600 infrastructure/deployment/.env.prod
 ```
 
+Для керованого першого запуску виконайте
+`bash infrastructure/deployment/setup.sh --ip <SERVER_IP>`: скрипт створить цей
+файл із згенерованими секретами й запише локальний контекст `.deploy/host.env`
+для OpenCode. Див. [OpenCode на сервері](AGENT.md).
+
 Відредагуйте `infrastructure/deployment/.env.prod` і замініть усі заповнювачі.
 Секрети можна згенерувати так:
 

@@ -38,6 +38,8 @@ Compose file: `infrastructure/deployment/docker-compose.prod.yml`.
 Environment template: `infrastructure/deployment/.env.prod.example`.
 Deploy script: `infrastructure/deployment/deploy.sh`.
 Caddy config: `infrastructure/deployment/Caddyfile`.
+Autoconfiguration: `infrastructure/deployment/setup.sh` (see
+[OpenCode on the server](deploy/AGENT.md)).
 
 ## Requirements
 

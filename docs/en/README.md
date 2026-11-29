@@ -21,6 +21,7 @@ Start with the page that matches what you want to do.
 | Understand how the system fits together | [Architecture](architecture.md) |
 | Run or extend the Rust server | [Server and API](server.md) |
 | Deploy the website and API to a VPS | [Deployment](deployment.md) and [server runbook](deploy/SERVER.md) |
+| Give OpenCode your server IP and next steps | [OpenCode on the server](deploy/AGENT.md) and [quick card](../../DEPLOY_START.md) |
 | Verify a production deployment | [Production verification checklist](deploy/VERIFY.md) |
 | Review the security model | [Security](security.md) |
 | Build from source, test, or release | [Development](development.md) |
@@ -68,6 +69,8 @@ Start with the page that matches what you want to do.
   secrets, Caddy HTTPS, backups, updates, GitHub Actions.
 - **[Production verification](deploy/VERIFY.md)** — deployment checklist,
   smoke tests, HTTPS checks, restart persistence, backup/restore drill.
+- **[OpenCode on the server](deploy/AGENT.md)** — local IP/URL context,
+  `/deploy-next` and `/deploy-status`, and the first-run autoconfiguration.
 - **[Security](security.md)** — threat model, keychain usage, crypto boundary,
   server trust boundary, known gaps.
 
