@@ -1398,7 +1398,7 @@ name = "elyra-crypto"
 version = "0.5.0"
 dependencies = [
  "aes-gcm 0.10.3",
- "base64 0.22.1",
+ "base64 0.23.1",
  "ed25519-dalek",
  "hpke",
  "proptest",
@@ -5593,7 +5593,7 @@ name = "tauri-app"
 version = "0.5.0"
 dependencies = [
  "aes-gcm 0.10.3",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "ed25519-dalek",
  "elyra-crypto",
