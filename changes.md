@@ -10,11 +10,13 @@ used `architecture.md` instead of the tracked `ARCHITECTURE.md` in both
 documentation trees, and the same path in `ai.md`. Added eleven unit tests in
 `infrastructure/ci/test_check_docs.py`, the `Docs` workflow
 (`.github/workflows/docs.yml`) for documentation changes and pushes to `main`,
-and local run instructions in both development guides. Updated the local issue
-index and moved 005 to `issues/closed/`.
+and a `workflow_dispatch` entry point on the `Rust` workflow so checks can be
+started manually, and local run instructions in both development guides. Updated
+the local issue index and moved 005 to `issues/closed/`.
 
 Files changed: new `infrastructure/ci/check_docs.py`, new
 `infrastructure/ci/test_check_docs.py`, new `.github/workflows/docs.yml`,
+`.github/workflows/rust.yml`,
 `docs/en/development.md`, `docs/ua/development.md`, `docs/en/ARCHITECTURE.md`,
 `docs/en/README.md`, `docs/en/server.md`, `docs/en/reference/tauri-commands.md`,
 `docs/ua/ARCHITECTURE.md`, `docs/ua/README.md`, `docs/ua/server.md`,
