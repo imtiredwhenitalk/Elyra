@@ -185,6 +185,39 @@ struct TokenResponse {
     expires_in: i64,
     #[serde(default)]
     scope: Option<String>,
+    #[serde(default)]
+    id_token: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct IdTokenClaims {
+    iss: String,
+    aud: Audience,
+    exp: i64,
+    #[serde(default)]
+    email: Option<String>,
+    #[serde(default)]
+    email_verified: Option<bool>,
+    #[serde(default)]
+    preferred_username: Option<String>,
+    #[serde(default)]
+    upn: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Audience {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl Audience {
+    fn matches(&self, client_id: &str) -> bool {
+        match self {
+            Audience::One(value) => value == client_id,
+            Audience::Many(values) => values.iter().any(|value| value == client_id),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -302,12 +335,33 @@ fn receive_code(listener: &TcpListener, expected_state: &str) -> Result<String, 
                     );
                     continue;
                 }
-                let callback = Url::parse(&format!("http://127.0.0.1{target}"))
-                    .map_err(|_| "The OAuth callback URL was malformed".to_string())?;
+                let callback = Url::parse(&format!("http://127.0.0.1{target}"));
+                let Ok(callback) = callback else {
+                    respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "Sign-in failed",
+                        "The callback URL could not be read.",
+                    );
+                    continue;
+                };
                 let pairs: HashMap<String, String> = callback
                     .query_pairs()
                     .map(|(key, value)| (key.into_owned(), value.into_owned()))
                     .collect();
+                // A stray local request must never end the real sign-in. Check
+                // the state first, answer 400, and keep waiting for the browser
+                // callback until the original deadline.
+                if pairs.get("state").map(String::as_str) != Some(expected_state) {
+                    respond(
+                        &mut stream,
+                        "400 Bad Request",
+                        "Sign-in not verified",
+                        "This request did not belong to the current sign-in. \
+                         Return to the browser window that started it.",
+                    );
+                    continue;
+                }
                 if let Some(error) = pairs.get("error") {
                     respond(
                         &mut stream,
@@ -316,15 +370,6 @@ fn receive_code(listener: &TcpListener, expected_state: &str) -> Result<String, 
                         "The provider did not authorize this request.",
                     );
                     return Err(format!("OAuth provider rejected the request: {error}"));
-                }
-                if pairs.get("state").map(String::as_str) != Some(expected_state) {
-                    respond(
-                        &mut stream,
-                        "400 Bad Request",
-                        "Sign-in failed",
-                        "The request could not be verified. Please try again.",
-                    );
-                    return Err("OAuth state did not match the original request".to_string());
                 }
                 let Some(code) = pairs.get("code").filter(|code| !code.is_empty()).cloned() else {
                     respond(
@@ -418,6 +463,83 @@ fn refresh_tokens(
             ("client_id", client_id),
         ],
     )
+}
+
+/// Decode the claims of an ID token received from the token endpoint.
+///
+/// OIDC Core §3.1.3.7 allows TLS validation of the token endpoint to stand in
+/// for a signature check when the ID token is received over that direct
+/// connection. The claims themselves are still validated below: issuer,
+/// audience, expiry and the provider-verified address.
+fn decode_id_token(token: &str) -> Result<IdTokenClaims, String> {
+    let payload = token
+        .split('.')
+        .nth(1)
+        .ok_or_else(|| "The provider returned a malformed ID token".to_string())?;
+    let decoded = URL_SAFE_NO_PAD
+        .decode(payload)
+        .map_err(|_| "The provider returned an unreadable ID token".to_string())?;
+    serde_json::from_slice(&decoded)
+        .map_err(|_| "The provider returned an unreadable ID token".to_string())
+}
+
+fn issuer_matches(provider: &OAuthProvider, issuer: &str) -> bool {
+    match provider.id {
+        GOOGLE => issuer == "https://accounts.google.com" || issuer == "accounts.google.com",
+        MICROSOFT => {
+            issuer.starts_with("https://login.microsoftonline.com/")
+                || issuer.starts_with("https://sts.windows.net/")
+        }
+        _ => false,
+    }
+}
+
+fn verified_email(provider: &OAuthProvider, claims: &IdTokenClaims) -> Option<String> {
+    if provider.id == GOOGLE && claims.email_verified != Some(true) {
+        return None;
+    }
+    claims
+        .email
+        .as_deref()
+        .or(claims.preferred_username.as_deref())
+        .or(claims.upn.as_deref())
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| value.contains('@'))
+}
+
+/// Require the token endpoint to confirm the mailbox the user asked to connect.
+///
+/// A token set is written only when the ID token names the same address that
+/// was entered at sign-in, so a browser that authorized a different account
+/// cannot be bound to the wrong row.
+fn verify_identity(
+    provider: &OAuthProvider,
+    client_id: &str,
+    requested_email: &str,
+    id_token: Option<&str>,
+) -> Result<String, String> {
+    let token = id_token.ok_or_else(|| {
+        "The provider did not return an identity token. Start the sign-in again.".to_string()
+    })?;
+    let claims = decode_id_token(token)?;
+    if !issuer_matches(provider, &claims.iss) {
+        return Err("The identity token came from an unexpected issuer".to_string());
+    }
+    if !claims.aud.matches(client_id) {
+        return Err("The identity token was issued for another client".to_string());
+    }
+    if claims.exp <= timestamp() - REFRESH_SKEW_SECS {
+        return Err("The identity token has expired. Start the sign-in again.".to_string());
+    }
+    let authorized = verified_email(provider, &claims)
+        .ok_or_else(|| "The provider did not confirm a verified email address".to_string())?;
+    if authorized != requested_email {
+        return Err(format!(
+            "The provider authorized {authorized}, not {requested_email}. \
+             Start again and choose the right account."
+        ));
+    }
+    Ok(authorized)
 }
 
 fn upsert_account(app: &AppHandle, provider: &OAuthProvider, email: &str) -> Result<i64, String> {
@@ -541,6 +663,12 @@ pub fn oauth_start(
 
     let code = receive_code(&listener, &state)?;
     let tokens = exchange_code(provider_config, &client_id, &code, &redirect_uri, &verifier)?;
+    let email = verify_identity(
+        provider_config,
+        &client_id,
+        &email,
+        tokens.id_token.as_deref(),
+    )?;
     let account_id = upsert_account(&app, provider_config, &email)?;
     let stored = StoredTokens {
         provider: provider_config.id.to_string(),
@@ -653,7 +781,7 @@ pub fn oauth_revoke(app: AppHandle, account_id: i64) -> Result<OAuthSessionView,
         &format!("OAuth access removed for {email}"),
     );
     let mut view = session_view(&app, account_id, &provider, email, None);
-    if let Some(error) = remote_error {
+    if remote_error.is_some() {
         view.needs_attention = true;
     }
     Ok(view)
@@ -760,35 +888,117 @@ mod tests {
         expiry <= timestamp() && refresh.unwrap_or_default().is_empty()
     }
 
+    fn fake_id_token(claims: serde_json::Value) -> String {
+        let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"RS256","typ":"JWT"}"#);
+        let payload = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&claims).expect("claims"));
+        format!("{header}.{payload}.signature")
+    }
+
+    fn google_claims(email: &str) -> serde_json::Value {
+        serde_json::json!({
+            "iss": "https://accounts.google.com",
+            "aud": "client.apps.googleusercontent.com",
+            "exp": timestamp() + 300,
+            "email": email,
+            "email_verified": true,
+        })
+    }
+
     #[test]
-    fn loopback_callback_accepts_matching_state_and_rejects_other_state() {
+    fn identity_verification_accepts_matching_google_account() {
+        let provider = preset(GOOGLE).expect("google preset");
+        let token = fake_id_token(google_claims("user@gmail.com"));
+        assert_eq!(
+            verify_identity(
+                provider,
+                "client.apps.googleusercontent.com",
+                "user@gmail.com",
+                Some(&token)
+            ),
+            Ok("user@gmail.com".to_string())
+        );
+    }
+
+    #[test]
+    fn identity_verification_accepts_audience_arrays_and_microsoft_upn() {
+        let provider = preset(MICROSOFT).expect("microsoft preset");
+        let claims = serde_json::json!({
+            "iss": "https://login.microsoftonline.com/tenant-id/v2.0",
+            "aud": ["other-client", "ms-client"],
+            "exp": timestamp() + 300,
+            "preferred_username": "User@Outlook.com",
+        });
+        let token = fake_id_token(claims);
+        assert_eq!(
+            verify_identity(provider, "ms-client", "user@outlook.com", Some(&token)),
+            Ok("user@outlook.com".to_string())
+        );
+    }
+
+    #[test]
+    fn identity_verification_rejects_unverified_or_other_accounts() {
+        let provider = preset(GOOGLE).expect("google preset");
+        let client_id = "client.apps.googleusercontent.com";
+
+        let mut unverified = google_claims("user@gmail.com");
+        unverified["email_verified"] = serde_json::json!(false);
+        let token = fake_id_token(unverified);
+        assert!(verify_identity(provider, client_id, "user@gmail.com", Some(&token)).is_err());
+
+        let token = fake_id_token(google_claims("other@gmail.com"));
+        let error = verify_identity(provider, client_id, "user@gmail.com", Some(&token))
+            .expect_err("mismatched account");
+        assert!(error.contains("authorized other@gmail.com"));
+    }
+
+    #[test]
+    fn identity_verification_rejects_bad_tokens() {
+        let provider = preset(GOOGLE).expect("google preset");
+        let client_id = "client.apps.googleusercontent.com";
+
+        assert!(verify_identity(provider, client_id, "user@gmail.com", None).is_err());
+
+        let token = fake_id_token(google_claims("user@gmail.com"));
+        assert!(
+            verify_identity(provider, "another-client", "user@gmail.com", Some(&token)).is_err()
+        );
+
+        let mut expired = google_claims("user@gmail.com");
+        expired["exp"] = serde_json::json!(timestamp() - 120);
+        let token = fake_id_token(expired);
+        assert!(verify_identity(provider, client_id, "user@gmail.com", Some(&token)).is_err());
+
+        assert!(verify_identity(provider, client_id, "user@gmail.com", Some("not-a-token")).is_err());
+    }
+
+    #[test]
+    fn loopback_callback_ignores_stray_requests_and_keeps_waiting() {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
         let address = listener.local_addr().expect("local address");
         let sender = thread::spawn(move || {
-            let mut stream = TcpStream::connect(address).expect("connect");
-            let _ = stream.write_all(
-                b"GET /callback?code=the-code&state=expected HTTP/1.1\r\nHost: localhost\r\n\r\n",
-            );
-            let mut response = [0_u8; 256];
-            let _ = stream.read(&mut response);
+            let mut statuses = Vec::new();
+            for request in [
+                "GET /callback?code=stolen&state=attacker HTTP/1.1\r\nHost: localhost\r\n\r\n",
+                "GET /callback?error=access_denied&state=attacker HTTP/1.1\r\nHost: localhost\r\n\r\n",
+                "GET /not-callback HTTP/1.1\r\nHost: localhost\r\n\r\n",
+                "GET /callback?code=the-code&state=expected HTTP/1.1\r\nHost: localhost\r\n\r\n",
+            ] {
+                let mut stream = TcpStream::connect(address).expect("connect");
+                let _ = stream.write_all(request.as_bytes());
+                let mut response = [0_u8; 256];
+                let read = stream.read(&mut response).unwrap_or(0);
+                statuses.push(String::from_utf8_lossy(&response[..read]).to_string());
+            }
+            statuses
         });
         assert_eq!(
             receive_code(&listener, "expected").expect("code"),
             "the-code"
         );
-        sender.join().expect("sender thread");
-
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
-        let address = listener.local_addr().expect("local address");
-        let sender = thread::spawn(move || {
-            let mut stream = TcpStream::connect(address).expect("connect");
-            let _ = stream.write_all(
-                b"GET /callback?code=the-code&state=attacker HTTP/1.1\r\nHost: localhost\r\n\r\n",
-            );
-            let mut response = [0_u8; 256];
-            let _ = stream.read(&mut response);
-        });
-        assert!(receive_code(&listener, "expected").is_err());
-        sender.join().expect("sender thread");
+        let statuses = sender.join().expect("sender thread");
+        assert!(statuses[0].starts_with("HTTP/1.1 400"));
+        assert!(statuses[1].starts_with("HTTP/1.1 400"));
+        assert!(statuses[2].starts_with("HTTP/1.1 404"));
+        assert!(statuses[3].starts_with("HTTP/1.1 200"));
     }
 }

@@ -32,7 +32,7 @@ Ukrainian pages, and every relative link must resolve in both trees.
 - Link targets are resolved without `Path.resolve()` and compared with exact
   letter case, so a link that only works on a case-insensitive filesystem fails
   the check instead of passing locally and failing on Linux CI.
-- Added `infrastructure/ci/test_check_docs.py` with eleven unit tests covering
+- Added `infrastructure/ci/test_check_docs.py` with twelve unit tests covering
   the pass case and each failure mode, including wrong letter case.
 - Added the `Docs` workflow (`.github/workflows/docs.yml`), which runs the unit
   tests and the checker for documentation changes and pushes to `main`.
@@ -46,7 +46,7 @@ Ukrainian pages, and every relative link must resolve in both trees.
 
 - `python infrastructure/ci/check_docs.py` passes for 47 pages.
 - `python -m unittest discover -s infrastructure/ci -p "test_*.py"` passes:
-  11 tests.
+  12 tests.
 - The check found no broken links or anchors in the current tree; Ukrainian
   pages may carry extra anchors, while every English explicit anchor must exist
   on the Ukrainian counterpart.

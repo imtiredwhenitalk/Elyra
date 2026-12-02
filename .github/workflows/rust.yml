@@ -46,6 +46,10 @@ jobs:
       - name: Cache Rust
         uses: swatinem/rust-cache@v2
 
+      - name: Test OAuth callback and identity checks
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked -p tauri-app --lib oauth::tests
+
       - name: Install and build desktop app
         working-directory: apps/desktop
         run: |

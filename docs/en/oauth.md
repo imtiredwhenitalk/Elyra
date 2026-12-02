@@ -19,12 +19,16 @@ loopback port, and never asks you to paste a client secret into the app.
 2. It binds `127.0.0.1` on an ephemeral port and opens the provider's consent
    screen in the default browser.
 3. The provider redirects to `http://127.0.0.1:<port>/callback` with `code` and
-   `state`. Elyra rejects a callback whose `state` does not match.
+   `state`. A callback whose `state` does not match gets `400 Bad Request` and
+   is ignored; Elyra keeps waiting for the genuine callback until the deadline.
 4. The code is exchanged at the token endpoint with the original verifier. No
    client secret is used because Elyra is a public native client.
-5. The account row is created or updated, and the token set is written to the
+5. The ID token returned by the token endpoint is checked before any token is
+   stored: issuer, audience, expiry, and the provider-verified address. A
+   different account is rejected instead of being bound to the requested row.
+6. The account row is created or updated, and the token set is written to the
    OS keychain under `oauth-account-<account id>`. SQLite stores no tokens.
-6. Access tokens are refreshed automatically before they expire. Refreshing
+7. Access tokens are refreshed automatically before they expire. Refreshing
    with a revoked or expired refresh token fails with a clear reconnect hint.
 
 <a id="configuration"></a>
@@ -54,6 +58,23 @@ scopes:
 | Google | `openid email profile https://mail.google.com/` |
 | Microsoft | `openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All` |
 
+<a id="platform-support"></a>
+## Platform support
+
+OAuth stores its tokens in the OS keychain. The current 0.5.0 build implements
+that backend for Windows only:
+
+| Platform | OAuth sign-in | Notes |
+| :--- | :--- | :--- |
+| Windows desktop | Supported | Windows Credential Manager; requires a configured client ID |
+| macOS desktop | Not yet | The keychain backend is not wired; the buttons stay hidden |
+| Linux desktop | Not yet | Needs a supported secret-service backend |
+| Browser preview | Not available | `services/tauri.js` has no `oauth_*` implementation |
+
+Elsewhere, use a password/IMAP account or the Elyra Cloud relay. This table is
+the source of truth for which platforms offer OAuth; see
+[Limitations](#limitations) for the SMTP and consent caveats.
+
 <a id="sign-in"></a>
 ## Sign in from the desktop app
 
@@ -79,7 +100,7 @@ Removing the account also removes its OAuth token.
 | Command | Arguments | Returns |
 | :--- | :--- | :--- |
 | `oauth_providers` | — | Providers with `configured`, `scopes`, `docsUrl`; `configured` requires a client ID and keychain |
-| `oauth_start` | `provider` (`google`/`microsoft`, also `gmail`/`outlook`), `email` | `OAuthSessionView` without secrets |
+| `oauth_start` | `provider` (`google`/`microsoft`, also `gmail`/`outlook`), `email` | `OAuthSessionView` without secrets; rejects a different provider-authorized address |
 | `oauth_status` | `accountId` | Connection state, expiry, refresh-token flag |
 | `oauth_revoke` | `accountId` | Disconnected view; deletes local tokens |
 
@@ -100,7 +121,8 @@ boundary.
   only for third-party mail providers.
 - **Browser preview and non-Windows builds.** `oauth_*` commands are not
   implemented in `services/tauri.js`, and the OS keychain backend is
-  Windows-only, so the buttons do not appear there. Use a password account.
+  Windows-only, so the buttons do not appear there. Use a password account. See
+  [Platform support](#platform-support).
 - **Consent portability.** Changing the registered client ID or revoking
   consent requires signing in again.
 
@@ -111,7 +133,8 @@ boundary.
 | :--- | :--- |
 | OAuth panel is missing | Browser preview or non-Windows build: the flow requires Windows Credential Manager. Use a password account. |
 | "… OAuth is not configured" | Set `ELYRA_GOOGLE_CLIENT_ID` or `ELYRA_MICROSOFT_CLIENT_ID` and restart/rebuild. |
-| "OAuth state did not match" | The callback came from another tab or an old request. Retry sign-in; do not reuse browser tabs. |
+| A local page says "Sign-in not verified" | A stray request hit the loopback port; the real sign-in is still waiting. Finish the consent in the browser tab that started it. |
+| "The provider authorized … not …" | The browser approved a different mailbox. Start again and choose the account you entered in Elyra. |
 | "OAuth sign-in timed out" | Nothing reached the loopback listener within 5 minutes. Check that the browser can reach `127.0.0.1`. |
 | "The OAuth token endpoint returned HTTP …" | Wrong client ID, redirect URI, or PKCE verifier. Check the provider's client registration. |
 | "OAuth session expired. Reconnect this account." | No usable refresh token. Sign in again. |
