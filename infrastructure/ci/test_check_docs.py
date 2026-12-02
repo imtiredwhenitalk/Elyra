@@ -102,6 +102,20 @@ class CheckDocsTest(unittest.TestCase):
         problems = check_docs.check(self.root)
         self.assertTrue(any("broken image target" in problem for problem in problems))
 
+    def test_wrong_letter_case_is_reported(self) -> None:
+        self.write("docs/en/extra.md", EN_SWITCHER + "\n# Extra\n")
+        self.write("docs/ua/extra.md", UA_SWITCHER + "\n# Extra\n")
+        self.write_pair("[Extra](EXTRA.md) and ![img](extra.MD)\n")
+        problems = check_docs.check(self.root)
+        self.assertTrue(
+            any("link target has the wrong letter case" in problem for problem in problems),
+            problems,
+        )
+        self.assertTrue(
+            any("image target has the wrong letter case" in problem for problem in problems),
+            problems,
+        )
+
     def test_root_readmes_are_mirrored(self) -> None:
         self.write_pair()
         self.write_root_readmes()

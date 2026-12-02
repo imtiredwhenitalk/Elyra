@@ -4,7 +4,7 @@
 # Architecture
 
 This directory contains the Elyra documentation set. The canonical architecture
-page is [`architecture.md`](architecture.md); it describes the shipped 0.5.0
+page is [`ARCHITECTURE.md`](ARCHITECTURE.md); it describes the shipped 0.5.0
 system, data flows, trust boundaries, and known limitations.
 
 ## Documentation map
@@ -14,7 +14,7 @@ system, data flows, trust boundaries, and known limitations.
 | Documentation index | [`README.md`](README.md) |
 | Install and first run | [`getting-started.md`](getting-started.md) |
 | Interface and features | [`user-guide.md`](user-guide.md) |
-| System architecture | [`architecture.md`](architecture.md) |
+| System architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Server and API | [`server.md`](server.md) |
 | Security model | [`security.md`](security.md) |
 | Development and release | [`development.md`](development.md) |

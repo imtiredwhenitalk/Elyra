@@ -34,7 +34,7 @@ Elyra connects multiple email providers such as Gmail, Proton Mail, Outlook, and
 
 ### Project Layout & Directory Structure
 
-This is the actual 0.5.0 layout. See [`docs/en/architecture.md`](docs/en/architecture.md)
+This is the actual 0.5.0 layout. See [`docs/en/ARCHITECTURE.md`](docs/en/ARCHITECTURE.md)
 for the full explanation. Documentation is available in English (`docs/en/`) and
 Ukrainian (`docs/ua/`); choose a language at [`docs/README.md`](docs/README.md).
 
@@ -75,7 +75,7 @@ Elyra (Repository Root)
 │   │   ├── README.md             # Documentation index
 │   │   ├── getting-started.md    # Install and first run
 │   │   ├── user-guide.md         # Interface and features
-│   │   ├── architecture.md       # System architecture
+│   │   ├── ARCHITECTURE.md       # System architecture
 │   │   ├── server.md             # Server and API reference
 │   │   ├── security.md           # Security model and threat model
 │   │   ├── development.md        # Build, test, release

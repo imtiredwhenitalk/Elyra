@@ -29,10 +29,16 @@ Ukrainian pages, and every relative link must resolve in both trees.
   for relative links, images, `#fragment` anchors (explicit `<a id>` anchors and
   GitHub heading slugs), reciprocal EN/UA language switchers, mirrored page
   pairs, and explicit anchors that exist only on the English side.
-- Added `infrastructure/ci/test_check_docs.py` with ten unit tests covering the
-  pass case and each failure mode.
+- Link targets are resolved without `Path.resolve()` and compared with exact
+  letter case, so a link that only works on a case-insensitive filesystem fails
+  the check instead of passing locally and failing on Linux CI.
+- Added `infrastructure/ci/test_check_docs.py` with eleven unit tests covering
+  the pass case and each failure mode, including wrong letter case.
 - Added the `Docs` workflow (`.github/workflows/docs.yml`), which runs the unit
   tests and the checker for documentation changes and pushes to `main`.
+- Fixed 14 links that used `architecture.md` where the file is
+  `ARCHITECTURE.md` in `docs/en` and `docs/ua` (index, architecture, server,
+  development and Tauri command pages), and corrected the same path in `ai.md`.
 - Documented the local commands in `docs/en/development.md` and
   `docs/ua/development.md`.
 
@@ -40,7 +46,9 @@ Ukrainian pages, and every relative link must resolve in both trees.
 
 - `python infrastructure/ci/check_docs.py` passes for 47 pages.
 - `python -m unittest discover -s infrastructure/ci -p "test_*.py"` passes:
-  10 tests.
+  11 tests.
 - The check found no broken links or anchors in the current tree; Ukrainian
   pages may carry extra anchors, while every English explicit anchor must exist
   on the Ukrainian counterpart.
+- The first CI run of the `Docs` workflow found the 14 letter-case links above;
+  after the fix the same check passes both locally and in CI.

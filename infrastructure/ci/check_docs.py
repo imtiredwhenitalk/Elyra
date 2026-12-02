@@ -5,6 +5,8 @@ The check is intentionally dependency-free so it runs locally and in CI with
 any Python 3.8+ interpreter. It reports:
 
 * relative links and images whose target does not exist;
+* relative links and images whose target differs only by letter case from the
+  real file (a checkout that works on Windows but breaks on Linux CI);
 * ``#fragment`` links whose anchor is missing (explicit ``<a id>`` anchors and
   GitHub heading slugs are both accepted);
 * missing or non-reciprocal language switchers on mirrored EN/UA pages;
@@ -21,10 +23,11 @@ Exit status is 0 when the tree is consistent and 1 when problems are found.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
-from typing import Iterator, List, Optional, Sequence, Set, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 from urllib.parse import unquote
 
 EN_DIR = "docs/en"
@@ -135,11 +138,54 @@ def mirrored_pages(root: Path) -> List[Tuple[Path, Path]]:
     return pairs
 
 
+LISTING_CACHE: Dict[Path, Optional[Set[str]]] = {}
+
+
+def directory_entries(directory: Path) -> Optional[Set[str]]:
+    """Return the exact entry names of a directory, or None if unreadable."""
+    if directory not in LISTING_CACHE:
+        try:
+            LISTING_CACHE[directory] = set(os.listdir(directory))
+        except OSError:
+            LISTING_CACHE[directory] = None
+    return LISTING_CACHE[directory]
+
+
 def resolve(page: Path, raw: str) -> Path:
+    """Normalize a link target without consulting the filesystem.
+
+    ``Path.resolve`` is deliberately not used: on Windows it rewrites every
+    component to its on-disk case, which would hide links that only work on a
+    case-insensitive filesystem and break on Linux (where CI runs).
+    """
     target, _ = split_target(raw)
     if not target:
         return page
-    return (page.parent / target).resolve()
+    return Path(os.path.normpath(page.parent / target))
+
+
+def exists_exact(path: Path, root: Path) -> bool:
+    """Check existence while requiring the exact case of every component."""
+    try:
+        parts = path.relative_to(root).parts
+    except ValueError:
+        return path.exists()
+    current = root
+    for part in parts:
+        entries = directory_entries(current)
+        if entries is None or part not in entries:
+            return False
+        current = current / part
+    return True
+
+
+def missing_target_kind(destination: Path, root: Path, noun: str = "link") -> Optional[str]:
+    """Explain why a target is unusable, or return None when it is fine."""
+    if exists_exact(destination, root):
+        return None
+    if destination.exists():
+        return f"{noun} target has the wrong letter case"
+    return f"broken {noun} target"
 
 
 def check_links(root: Path, page: Path) -> List[Problem]:
@@ -151,8 +197,9 @@ def check_links(root: Path, page: Path) -> List[Problem]:
             continue
         destination = resolve(page, raw)
         location = f"{relative}:{line_number(text, offset)}"
-        if not destination.exists():
-            problems.append(f"{location}: broken link target: {raw}")
+        problem = missing_target_kind(destination, root)
+        if problem:
+            problems.append(f"{location}: {problem}: {raw}")
             continue
         _, fragment = split_target(raw)
         if fragment and destination.is_file():
@@ -165,8 +212,9 @@ def check_links(root: Path, page: Path) -> List[Problem]:
             continue
         destination = resolve(page, raw)
         location = f"{relative}:{line_number(text, offset)}"
-        if not destination.exists():
-            problems.append(f"{location}: broken image target: {raw}")
+        problem = missing_target_kind(destination, root, noun="image")
+        if problem:
+            problems.append(f"{location}: {problem}: {raw}")
     return problems
 
 
@@ -214,6 +262,7 @@ def check_pair(root: Path, english: Path, ukrainian: Path) -> List[Problem]:
 
 def check(root: Path) -> List[Problem]:
     root = root.resolve()
+    LISTING_CACHE.clear()
     problems: List[Problem] = []
     pairs = mirrored_pages(root)
     pages: Set[Path] = set()
