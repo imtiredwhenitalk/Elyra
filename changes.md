@@ -1,3 +1,24 @@
+[200 OK] Added a bilingual documentation link and anchor audit:
+
+Added `infrastructure/ci/check_docs.py`, a dependency-free Python 3 checker for
+relative links and images, `#fragment` anchors (explicit `<a id>` anchors and
+GitHub heading slugs), reciprocal EN/UA language switchers, mirrored page pairs,
+and English explicit anchors missing from the Ukrainian counterpart. Added ten
+unit tests in `infrastructure/ci/test_check_docs.py`, the `Docs` workflow
+(`.github/workflows/docs.yml`) for documentation changes and pushes to `main`,
+and local run instructions in both development guides. Updated the local issue
+index and moved 005 to `issues/closed/`.
+
+Files changed: new `infrastructure/ci/check_docs.py`, new
+`infrastructure/ci/test_check_docs.py`, new `.github/workflows/docs.yml`,
+`docs/en/development.md`, `docs/ua/development.md`, `issues/README.md`,
+`issues/closed/005-full-bilingual-link-audit.md` (moved from `issues/open/`),
+`.gitignore` (Python caches), `changes.md`.
+
+Validation: [OK] `python infrastructure/ci/check_docs.py` passes for 47 pages;
+[OK] `python -m unittest discover -s infrastructure/ci -p "test_*.py"` reports
+10 passing tests; [OK] no documentation or Compose changes were required.
+
 [200 OK] Added deployment autoconfiguration and OpenCode server context:
 
 Added `infrastructure/deployment/setup.sh`, which detects or accepts the server
