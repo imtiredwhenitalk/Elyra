@@ -3,7 +3,7 @@
 # Архітектура
 
 Цей каталог містить набір документації Elyra. Канонічна сторінка архітектури —
-[`architecture.md`](architecture.md); вона описує систему версії 0.5.0, що
+[`ARCHITECTURE.md`](ARCHITECTURE.md); вона описує систему версії 0.5.0, що
 постачається, потоки даних, межі довіри та відомі обмеження.
 
 ## Карта документації
@@ -13,7 +13,7 @@
 | Індекс документації | [`README.md`](README.md) |
 | Встановлення та перший запуск | [`getting-started.md`](getting-started.md) |
 | Інтерфейс і можливості | [`user-guide.md`](user-guide.md) |
-| Системна архітектура | [`architecture.md`](architecture.md) |
+| Системна архітектура | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Сервер і API | [`server.md`](server.md) |
 | Модель безпеки | [`security.md`](security.md) |
 | Розробка та випуск | [`development.md`](development.md) |

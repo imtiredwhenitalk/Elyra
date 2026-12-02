@@ -1674,7 +1674,7 @@ Calls `GET {api}/v1/mail/status` and returns
 
 ## Related pages
 
-- [Architecture](../architecture.md) — module responsibilities.
+- [Architecture](../ARCHITECTURE.md) — module responsibilities.
 - [Server and API](../server.md) — the routes behind the cloud commands.
 - [User guide](../user-guide.md) — how the UI uses these commands.
 - [Development](../development.md) — adding and registering a command.

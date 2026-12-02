@@ -187,6 +187,26 @@ cargo clippy --workspace --all-targets -- -D warnings
 `cargo fmt` is expected before committing Rust changes. Clippy is not enforced
 by CI in 0.5.0, but it is recommended.
 
+<a id="documentation-validation"></a>
+### Documentation validation
+
+Documentation is bilingual and every page carries a language switcher. A
+dependency-free checker validates the tree locally and in CI:
+
+```powershell
+python infrastructure/ci/check_docs.py
+python -m unittest discover -s infrastructure/ci -p "test_*.py"
+```
+
+`check_docs.py` verifies relative links and images, `#fragment` anchors,
+reciprocal EN/UA switchers, mirrored page pairs, and that every explicit
+`<a id="...">` anchor on an English page also exists on the Ukrainian page. Use
+explicit anchors for shared sections instead of translated heading slugs. Targets
+are compared with exact letter case, so a link such as `architecture.md` fails
+when the file is `ARCHITECTURE.md`, even on a case-insensitive Windows checkout.
+The `Docs` workflow (`.github/workflows/docs.yml`) runs both commands for
+documentation pull requests and for pushes to `main`.
+
 ## Run the desktop app
 
 ### Desktop mode
@@ -471,7 +491,7 @@ Elyra/
 
 ## Related pages
 
-- [Architecture](architecture.md) — how the pieces fit together.
+- [Architecture](ARCHITECTURE.md) — how the pieces fit together.
 - [Tauri command reference](reference/tauri-commands.md) — command surface.
 - [Configuration reference](reference/configuration.md) — environment variables.
 - [Deployment](deployment.md) — production operations.

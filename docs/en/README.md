@@ -18,7 +18,7 @@ Start with the page that matches what you want to do.
 | Install Elyra on Linux | [Linux](linux.md) |
 | Learn the interface and features | [User guide](user-guide.md) |
 | Connect Gmail or Outlook with OAuth 2.0 | [Provider OAuth](oauth.md) |
-| Understand how the system fits together | [Architecture](architecture.md) |
+| Understand how the system fits together | [Architecture](ARCHITECTURE.md) |
 | Run or extend the Rust server | [Server and API](server.md) |
 | Deploy the website and API to a VPS | [Deployment](deployment.md) and [server runbook](deploy/SERVER.md) |
 | Give OpenCode your server IP and next steps | [OpenCode on the server](deploy/AGENT.md) and [quick card](../../DEPLOY_START.md) |
@@ -50,7 +50,7 @@ Start with the page that matches what you want to do.
 
 ### For developers
 
-- **[Architecture](architecture.md)** — components, trust boundaries, data
+- **[Architecture](ARCHITECTURE.md)** — components, trust boundaries, data
   flows, directory layout, technology choices, and extension points.
 - **[Development](development.md)** — prerequisites, commands, automated tests,
   validation, release process, repository conventions.

@@ -1,0 +1,41 @@
+name: Docs
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "README.ua.md"
+      - "infrastructure/ci/**"
+      - ".github/workflows/docs.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "README.ua.md"
+      - "infrastructure/ci/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bilingual-links:
+    name: Bilingual links and anchors
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test the checker
+        run: python -m unittest discover -s infrastructure/ci -p "test_*.py" -v
+
+      - name: Check documentation
+        run: python infrastructure/ci/check_docs.py

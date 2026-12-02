@@ -590,7 +590,7 @@ These are tracked in [`task.md`](../../task.md).
 
 ## Related pages
 
-- [Architecture](architecture.md) — how the server fits into the system.
+- [Architecture](ARCHITECTURE.md) — how the server fits into the system.
 - [Security](security.md) — trust boundaries and threat model.
 - [Configuration reference](reference/configuration.md) — every variable.
 - [Deployment](deployment.md) — production stack and HTTPS.
