@@ -5,7 +5,11 @@ CI and formatting (#13): `Rust` now runs `cargo fmt --all -- --check` and
 `main.js`, `services/tauri.js`, `services/account.js` and `web/app.js` with
 `node --check`. The whole Rust tree was reformatted so the check starts clean,
 and the two test-compilation fixes from the OAuth branch (missing
-`imap::Authenticator` import, unused `remote_error` binding) were applied.
+`imap::Authenticator` import, unused `remote_error` binding) were applied. The
+first CI run exposed one pre-existing test bug: `redaction_limits_length` fed
+2000 `x` characters, which the token heuristics correctly collapsed to
+`[redacted]`, so the length assertion compared 10 against 600. The test now uses
+prose, which exercises the 600-character cap itself.
 
 Content Security Policy (#15): the desktop build now sends a strict CSP from
 `tauri.conf.json`, mirrored by a meta tag in `index.html` for the browser
