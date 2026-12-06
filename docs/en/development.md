@@ -407,11 +407,13 @@ Expected assets:
 - `latest.json` (signed releases)
 - `Elyra-latest-x64.AppImage`
 - `Elyra-latest-x64.deb`
+- `Elyra-latest-x64.flatpak`
 - `Elyra-latest-x64.AppImage.sha256`
 - `Elyra-latest-x64.deb.sha256`
+- `Elyra-latest-x64.flatpak.sha256`
 
-Linux packaging, runtime dependencies, source builds, and Flatpak status are in
-the [Linux installation guide](linux.md).
+Linux packaging, runtime dependencies, source builds, and Flatpak packaging are
+in the [Linux installation guide](linux.md).
 
 ### 5. Optional: bake the production API URL
 

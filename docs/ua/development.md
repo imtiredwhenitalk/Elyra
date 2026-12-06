@@ -350,10 +350,12 @@ git push origin main --tags
 - `latest.json` (підписані випуски)
 - `Elyra-latest-x64.AppImage`
 - `Elyra-latest-x64.deb`
+- `Elyra-latest-x64.flatpak`
 - `Elyra-latest-x64.AppImage.sha256`
 - `Elyra-latest-x64.deb.sha256`
+- `Elyra-latest-x64.flatpak.sha256`
 
-Пакування для Linux, залежності під час виконання, збірки з вихідного коду та статус Flatpak описано в [посібнику з встановлення на Linux](linux.md).
+Пакування для Linux, залежності під час виконання, збірки з вихідного коду та пакування Flatpak описано в [посібнику з встановлення на Linux](linux.md).
 
 ### 5. Необов'язково: вбудувати URL виробничого API
 

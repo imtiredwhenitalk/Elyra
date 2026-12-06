@@ -70,7 +70,10 @@ fn normalize_value(scope: &str, value: &str) -> Result<String, String> {
         return Err("Enter an address or domain".to_string());
     }
     if scope == "domain" {
-        let domain = trimmed.trim_start_matches('@').trim_matches('.').to_ascii_lowercase();
+        let domain = trimmed
+            .trim_start_matches('@')
+            .trim_matches('.')
+            .to_ascii_lowercase();
         if domain.is_empty() || domain.contains('@') || domain.split_whitespace().count() != 1 {
             return Err("Enter a domain like example.com".to_string());
         }
@@ -92,8 +95,7 @@ fn rule_matches(rule: &SenderRule, address: &str, domain: Option<&str>) -> bool 
     }
     match domain {
         Some(domain) => {
-            domain == rule.value.as_str()
-                || domain.ends_with(&format!(".{}", rule.value))
+            domain == rule.value.as_str() || domain.ends_with(&format!(".{}", rule.value))
         }
         None => false,
     }
@@ -132,15 +134,15 @@ pub(crate) fn rules_for(
     let address = address_of(sender);
     let domain = domain_of(&address);
     let rules = load_rules(database)?;
-    let allowlisted = rules.iter().any(|rule| {
-        rule.kind == "allow" && rule_matches(rule, &address, domain.as_deref())
-    });
+    let allowlisted = rules
+        .iter()
+        .any(|rule| rule.kind == "allow" && rule_matches(rule, &address, domain.as_deref()));
     let block = if allowlisted {
         None
     } else {
-        rules.into_iter().find(|rule| {
-            rule.kind == "block" && rule_matches(rule, &address, domain.as_deref())
-        })
+        rules
+            .into_iter()
+            .find(|rule| rule.kind == "block" && rule_matches(rule, &address, domain.as_deref()))
     };
     Ok((allowlisted, block))
 }
@@ -311,9 +313,10 @@ pub fn save_sender_rule(
     note: Option<String>,
 ) -> Result<SenderRule, String> {
     let database = storage::connection(&app)?;
-    let kind = normalize_kind(&kind).ok_or_else(|| "Rule type must be block or allow".to_string())?;
-    let scope =
-        normalize_scope(&scope).ok_or_else(|| "Rule scope must be address or domain".to_string())?;
+    let kind =
+        normalize_kind(&kind).ok_or_else(|| "Rule type must be block or allow".to_string())?;
+    let scope = normalize_scope(&scope)
+        .ok_or_else(|| "Rule scope must be address or domain".to_string())?;
     let value = normalize_value(scope, &value)?;
     let note = note
         .map(|text| text.trim().to_string())
@@ -385,26 +388,47 @@ mod tests {
 
     #[test]
     fn extracts_addresses_from_display_names() {
-        assert_eq!(address_of("Maya Chen <Maya@Example.com>"), "maya@example.com");
+        assert_eq!(
+            address_of("Maya Chen <Maya@Example.com>"),
+            "maya@example.com"
+        );
         assert_eq!(address_of("noah@example.com"), "noah@example.com");
-        assert_eq!(domain_of("maya@example.com").as_deref(), Some("example.com"));
+        assert_eq!(
+            domain_of("maya@example.com").as_deref(),
+            Some("example.com")
+        );
     }
 
     #[test]
     fn matches_address_and_subdomains() {
         let address = rule("block", "address", "spam@example.com");
-        assert!(rule_matches(&address, "spam@example.com", Some("example.com")));
-        assert!(!rule_matches(&address, "other@example.com", Some("example.com")));
+        assert!(rule_matches(
+            &address,
+            "spam@example.com",
+            Some("example.com")
+        ));
+        assert!(!rule_matches(
+            &address,
+            "other@example.com",
+            Some("example.com")
+        ));
 
         let domain = rule("block", "domain", "example.com");
         assert!(rule_matches(&domain, "a@example.com", Some("example.com")));
-        assert!(rule_matches(&domain, "a@mail.example.com", Some("mail.example.com")));
+        assert!(rule_matches(
+            &domain,
+            "a@mail.example.com",
+            Some("mail.example.com")
+        ));
         assert!(!rule_matches(&domain, "a@example.org", Some("example.org")));
     }
 
     #[test]
     fn validates_rule_values() {
-        assert_eq!(normalize_value("domain", "@Example.COM").unwrap(), "example.com");
+        assert_eq!(
+            normalize_value("domain", "@Example.COM").unwrap(),
+            "example.com"
+        );
         assert_eq!(
             normalize_value("address", "Name <user@example.com>").unwrap(),
             "user@example.com"

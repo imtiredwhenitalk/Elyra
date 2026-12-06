@@ -32,7 +32,9 @@ pub(crate) fn connection(app: &AppHandle) -> Result<Connection, String> {
     let path = database_path(app)?;
     let database = Connection::open(path).map_err(|error| error.to_string())?;
     database
-        .execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA secure_delete = ON;")
+        .execute_batch(
+            "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA secure_delete = ON;",
+        )
         .map_err(|error| error.to_string())?;
     Ok(database)
 }

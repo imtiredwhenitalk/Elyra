@@ -702,6 +702,7 @@ async function syncAccount(accountId, button) {
     await refreshStats();
     await loadMailbox({ keepSelection: true });
     const label = result.imported === 1 ? "1 new message" : `${result.imported} new messages`;
+    announceNewMail(result.imported);
     showToast(`Synced ${label}`, "success");
   } catch (error) {
     await loadAccounts();
@@ -1114,6 +1115,30 @@ function renderBulkBar() {
   });
 }
 
+function isSentMessage(message) {
+  return String(message.folder || "").toLowerCase() === "sent";
+}
+
+function isDraftMessage(message) {
+  return String(message.folder || "").toLowerCase() === "drafts";
+}
+
+function messageDirection(message) {
+  if (isSentMessage(message)) return "sent";
+  if (isDraftMessage(message)) return "draft";
+  return "received";
+}
+
+function directionChip(message) {
+  const direction = messageDirection(message);
+  const chips = {
+    sent: `<span class="direction-chip sent" title="Sent from Elyra">${icon("sent")} Sent</span>`,
+    draft: `<span class="direction-chip draft" title="Saved draft, not sent yet">${icon("drafts")} Draft</span>`,
+    received: `<span class="direction-chip received" title="Received in your mailbox">${icon("inbox")} Received</span>`,
+  };
+  return chips[direction];
+}
+
 function renderMessages() {
   const list = $("#message-list");
   if (!list) return;
@@ -1132,7 +1157,7 @@ function renderMessages() {
   }
 
   list.innerHTML = state.messages.map((message) => `
-    <article class="message-row ${message.is_read ? "" : "unread"} ${message.is_important ? "important" : ""} ${state.selected.has(message.id) ? "selected" : ""}" data-message-id="${message.id}">
+    <article class="message-row ${messageDirection(message)}-mail ${message.is_read ? "" : "unread"} ${message.is_important ? "important" : ""} ${state.selected.has(message.id) ? "selected" : ""}" data-message-id="${message.id}" data-direction="${messageDirection(message)}">
       <label class="select-box" aria-label="Select ${escapeHtml(message.subject)}">
         <input type="checkbox" data-select="${message.id}" ${state.selected.has(message.id) ? "checked" : ""} />
       </label>
@@ -1145,6 +1170,7 @@ function renderMessages() {
           <b>${escapeHtml(message.sender)}</b>
           <span class="message-tag ${message.color}">${escapeHtml(message.tag)}</span>
           ${importanceFlag(message)}
+          ${isSentMessage(message) || state.filter !== "inbox" ? directionChip(message) : ""}
           ${priorityBadge(message)}
           ${blockedBadge(message)}
           ${threatFlag(message.id)}
@@ -1240,6 +1266,21 @@ async function refreshStats() {
   }
 }
 
+function announceNewMail(count) {
+  if (!count) return;
+  if (String(state.settings.desktop_notifications ?? "true") !== "true") return;
+  const title = count === 1
+    ? "New message in your inbox"
+    : `${count} new messages in your inbox`;
+  try {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+      new Notification("Elyra", { body: title, tag: "elyra-new-mail" });
+    }
+  } catch {
+    // The desktop webview may not expose the Notification API; the toast below still reports the sync.
+  }
+}
+
 async function refreshMailbox(button) {
   if (button) {
     button.disabled = true;
@@ -1255,6 +1296,7 @@ async function refreshMailbox(button) {
     if (failed.length) {
       showToast(`${failed.length} account${failed.length === 1 ? "" : "s"} could not sync`, "error");
     } else if (summary.imported > 0) {
+      announceNewMail(summary.imported);
       showToast(`Synced ${summary.imported} new message${summary.imported === 1 ? "" : "s"}`, "success");
     } else {
       showToast("Mailbox is up to date", "success");
@@ -2879,6 +2921,19 @@ function reportBoundaryError(message, source) {
   lastBoundaryNotice = now;
   showToast("Something went wrong. Details were saved to the local diagnostic log.", "error");
 }
+
+const reportedCspViolations = new Set();
+window.addEventListener("securitypolicyviolation", (event) => {
+  const directive = event.violatedDirective || "unknown-directive";
+  const blocked = event.blockedURI || "inline";
+  const key = `${directive} ${blocked}`;
+  if (reportedCspViolations.has(key)) return;
+  reportedCspViolations.add(key);
+  logDiagnosticEvent(`Content Security Policy blocked ${directive} for ${blocked}`, {
+    category: "security",
+    code: "csp.violation",
+  });
+});
 
 window.addEventListener("error", (event) => {
   reportBoundaryError(event.message || "Unexpected error", "window.error");

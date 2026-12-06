@@ -2,7 +2,7 @@
 
 # Linux
 
-Elyra 0.5.0 містить 64-бітну збірку для Linux-робочих столів, створену з того самого вихідного коду Tauri 2, що й застосунок для Windows. Робочий процес `Release Linux` (`.github/workflows/linux-release.yml`) збирає **AppImage** та **Debian-пакет** для `x86_64` на кожному тегу `v*` і при ручному запуску, зі стабільними назвами артефактів і контрольними сумами SHA-256. Рецепт у стилі AUR — [`PKGBUILD`](../../packaging/linux/PKGBUILD) — входить до репозиторію для Arch Linux. Flatpak **не постачається**; дослідження та залишок роботи [описані нижче](#flatpak-investigation).
+Elyra 0.5.0 містить 64-бітну збірку для Linux-робочих столів, створену з того самого вихідного коду Tauri 2, що й застосунок для Windows. Робочий процес `Release Linux` (`.github/workflows/linux-release.yml`) збирає **AppImage**, **Debian-пакет** і **Flatpak-пакет** для `x86_64` на кожному тегу `v*` і при ручному запуску, зі стабільними назвами артефактів і контрольними сумами SHA-256. Рецепт у стилі AUR — [`PKGBUILD`](../../packaging/linux/PKGBUILD) — входить до репозиторію для Arch Linux. Подробиці Flatpak, дозволи пісочниці та стан публікації у Flathub [описані нижче](#flatpak).
 
 > **Примітка щодо конфігурації.** Робочий процес передає `--bundles appimage deb` до
 > CLI Tauri, тому він збирає пакети для Linux навіть якщо спільний
@@ -18,6 +18,7 @@ Elyra 0.5.0 містить 64-бітну збірку для Linux-робочи�
 | :--- | :--- | :--- |
 | Debian, Ubuntu, Linux Mint, Pop!_OS | `.deb` | `sudo apt install ./Elyra-latest-x64.deb` |
 | Будь-який дистрибутив x86_64 на базі glibc | AppImage | `chmod +x Elyra-latest-x64.AppImage && ./Elyra-latest-x64.AppImage` |
+| Незмінні дистрибутиви з пісочницею, Fedora, Silverblue, Kinoite | Flatpak | `flatpak install --user Elyra-latest-x64.flatpak` |
 | Arch, Manjaro, EndeavourOS | PKGBUILD | `makepkg -si` з `packaging/linux` |
 
 ### Перевірка завантаження
@@ -57,6 +58,19 @@ sudo apt install ./Elyra-latest-x64.deb
 ```
 
 `apt` вирішує та встановлює залежності середовища виконання WebKitGTK 4.1 і GTK 3, оголошені в пакеті. Двійковий файл встановлюється в `/usr/bin`, а засіб запуску з'являється в меню застосунків як **Elyra**.
+
+### Flatpak
+
+```sh
+flatpak install --user Elyra-latest-x64.flatpak
+flatpak run com.elyra.desktop
+```
+
+Пакет використовує середовище GNOME 46, яке надає GTK 3, WebKitGTK 4.1 і libsoup 3. Він збирається з того самого двійкового файлу `.deb`, що й інші артефакти Linux, тому всі три формати містять ідентичний виконуваний файл. Маніфест розташовано в [`packaging/flatpak/com.elyra.desktop.yml`](../../packaging/flatpak/com.elyra.desktop.yml).
+
+Пісочниця надає лише необхідне: вихідну мережу для IMAP/SMTP/HTTPS, Wayland або X11 та IPC для webview, доступ до GPU для рендерингу, сеансову шину `org.freedesktop.secrets` для секретів у сховищі ключів і каталог «Завантаження» для вкладень. Локальна база SQLite зберігається в постійному каталозі даних застосунку (`~/.var/app/com.elyra.desktop/.local/share/com.elyra.desktop`), тому переживає оновлення. Доступу до домашнього каталогу чи довільних файлів хоста немає.
+
+Якщо служба секретів недоступна в пісочниці, вхід у хмару може бути недоступним, а секрети поводяться так само, як у звичайній інсталяції; локальна пошта й облікові записи IMAP/SMTP з паролем застосунку продовжують працювати. Подання до Flathub ще не автоматизовано — маніфест і metainfo готові для подання власником проєкту.
 
 ### Arch Linux (PKGBUILD)
 
@@ -161,27 +175,37 @@ apps/desktop/src-tauri/target/release/bundle/deb/
 | :--- | :--- |
 | `Elyra-latest-x64.AppImage` | Стабільний AppImage, який використовують документація та PKGBUILD. |
 | `Elyra-latest-x64.deb` | Стабільний пакет Debian. |
+| `Elyra-latest-x64.flatpak` | Стабільний однофайловий пакет Flatpak. |
 | `Elyra-<version>-x64.AppImage` | Версійна копія тієї самої збірки. |
 | `Elyra-<version>-x64.deb` | Версійна копія тієї самої збірки. |
+| `Elyra-<version>-x64.flatpak` | Версійна копія того самого пакета Flatpak. |
 | `<name>.sha256` | Хеш SHA-256 кожного з наведених вище артефактів. |
 
 `<version>` зчитується з `apps/desktop/src-tauri/tauri.conf.json`, тому назви артефактів завжди відповідають версії застосунку. Завдання збірки завантажує їх усі як артефакт GitHub Actions `elyra-linux-x64` із дозволом `contents` лише на читання. Завдання публікації керується змінною репозиторію
 `ELYRA_LINUX_PUBLISH_RELEASE`. Станом на 0.5.0 вона увімкнена, тому той самий випуск GitHub містить інсталятори для Windows і ці артефакти для Linux разом із їхніми контрольними сумами. Завдання використовує `contents: write` лише для публікації; завдання збірки залишається доступним лише для читання. Якщо змінну колись буде вимкнено, файли все одно будуть доступні з артефакту робочого процесу `elyra-linux-x64`.
 
-<a id="flatpak-investigation"></a>
-## Дослідження Flatpak
+<a id="flatpak"></a>
+## Flatpak
 
-**Рішення: не постачається у 0.5.0.** AppImage та `.deb` покривають поточні потреби Linux за наявного пакувальника Tauri й конвеєра випуску; додавання Flatpak вимагало б окремої збірки в пісочниці, вибору залежності середовища виконання та відповідального за подання до Flathub. Це прогалина в пакуванні, а не обмеження середовища виконання.
+Пакування Flatpak постачається з тим самим робочим процесом випуску. Маніфест у [`packaging/flatpak/com.elyra.desktop.yml`](../../packaging/flatpak/com.elyra.desktop.yml) розпаковує вже зібраний Debian-пакет в однофайловий пакет, тому збірці Flatpak не потрібен доступ до мережі всередині `flatpak-builder`, і вона не може розійтися з двійковими файлами AppImage та `.deb`. Завдання випуску встановлює середовище й SDK GNOME 46, збирає пакет, записує `Elyra-latest-x64.flatpak.sha256` і завантажує його поряд з іншими артефактами Linux.
 
-Що знадобиться:
+Локальна збірка з наявного `.deb`:
 
-1. Маніфест `com.github.imtiredwhenitalk.Elyra.yml` із використанням `flatpak-builder` і SDK/середовища виконання GNOME або Freedesktop, яке надає WebKitGTK 4.1 та libsoup 3 (наприклад `org.gnome.Sdk//46`), плюс розширення з інструментарієм Rust або архів вихідного коду з vendored-залежностями Cargo.
-2. Застосунок має збиратися всередині пісочниці з вихідного коду. AppImage Tauri не є хорошим джерелом для Flatpak: його середовище виконання на базі FUSE, вбудований завантажник і шлях `Exec` не підходять для пісочниці Flatpak. Натомість використовуйте збірку з вихідного коду Tauri з цільовими платформами Linux.
-3. Дозволи пісочниці для доступу до мережі IMAP, SMTP і HTTPS; сеансова шина `org.freedesktop.secrets` для секретів у сховищі ключів; каталоги даних і конфігурації XDG для локальної бази даних SQLite; desktop portals, Wayland/X11 та IPC для інтеграції webview і вікон.
-4. Запис `.desktop`, названий на честь ідентифікатора застосунку Flatpak, із `Exec=elyra`, піктограмою hicolor 256x256, файлом metainfo/appdata XML з рейтингом вмісту, описами та знімками екрана, а також файлом ліцензії.
-5. Завдання випуску, яке запускає `flatpak-builder`, експортує один пакет `.flatpak`, виконує перевірку запуску через `flatpak run`, після чого подає застосунок до Flathub і проходить рев'ю. Перед тим як остаточно обрати формат, переконайтеся, що середовище виконання WebKitGTK 4.1 залишається доступним у всіх підтримуваних гілках.
+```sh
+cd packaging/flatpak
+cp /path/to/Elyra-latest-x64.deb .
+flatpak-builder --user --install --force-clean build-dir com.elyra.desktop.yml
+flatpak run com.elyra.desktop
+```
 
-Поверніться до цього питання, коли відповідальний за подання до Flathub буде призначено й CI зможе збирати та перевіряти збірку в пісочниці на кожному тегу.
+Експорт розповсюджуваного пакета:
+
+```sh
+flatpak-builder --repo=repo --force-clean build-dir com.elyra.desktop.yml
+flatpak build-bundle repo Elyra-latest-x64.flatpak com.elyra.desktop
+```
+
+Таблиця дозволів і поведінка сховища ключів у пісочниці — у [`packaging/flatpak/README.md`](../../packaging/flatpak/README.md). Публікація у Flathub досі за власником проєкту: для збірки Flathub доведеться замінити джерело з готового `.deb` на vendored-джерела Cargo та npm.
 
 ## Оновлення та видалення
 
@@ -190,6 +214,10 @@ apps/desktop/src-tauri/target/release/bundle/deb/
   `sudo apt remove elyra` видаляє пакет.
 - **Arch:** `pacman -Suy elyra` після оновлення PKGBUILD;
   `sudo pacman -Rns elyra` видаляє пакет.
+- **Flatpak:** `flatpak update com.elyra.desktop` оновлює встановлений пакет;
+  `flatpak uninstall com.elyra.desktop` видаляє його. Локальна пошта зберігається
+  в `~/.var/app/com.elyra.desktop/.local/share/com.elyra.desktop` й переживає
+  оновлення.
 - Видалення не вилучає локальну пошту, налаштування та результати сканування. Відкрийте
   **Settings → Diagnostics** у застосунку, щоб побачити точний шлях до даних; видаляйте його вручну лише після резервного копіювання всього необхідного.
 

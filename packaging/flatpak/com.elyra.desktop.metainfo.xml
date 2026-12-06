@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.elyra.desktop</id>
+  <name>Elyra</name>
+  <summary>A private, local-first email workspace</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>
+      Elyra brings your inbox, privacy and everyday communication into one calm
+      desktop workspace. Mailbox logic runs in Rust, data stays on your device
+      by default, and connected accounts sync over standard IMAP and SMTP.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.elyra.desktop.desktop</launchable>
+  <url type="homepage">https://github.com/imtiredwhenitalk/Elyra</url>
+  <url type="bugtracker">https://github.com/imtiredwhenitalk/Elyra/issues</url>
+  <content_rating type="oars-1.1" />
+  <categories>
+    <category>Office</category>
+    <category>Email</category>
+    <category>Network</category>
+  </categories>
+  <releases>
+    <release version="0.5.0" date="2026-11-28" />
+  </releases>
+</component>

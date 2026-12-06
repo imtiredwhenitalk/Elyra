@@ -968,7 +968,9 @@ mod tests {
         let token = fake_id_token(expired);
         assert!(verify_identity(provider, client_id, "user@gmail.com", Some(&token)).is_err());
 
-        assert!(verify_identity(provider, client_id, "user@gmail.com", Some("not-a-token")).is_err());
+        assert!(
+            verify_identity(provider, client_id, "user@gmail.com", Some("not-a-token")).is_err()
+        );
     }
 
     #[test]

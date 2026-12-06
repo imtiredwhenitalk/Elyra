@@ -119,10 +119,16 @@ pub(crate) fn parse_auth_results(raw: &[u8]) -> Option<AuthResults> {
             ..AuthResults::default()
         };
         for captures in auth_pattern().captures_iter(&header) {
-            let Some(key) = captures.get(1).map(|value| value.as_str().to_ascii_lowercase()) else {
+            let Some(key) = captures
+                .get(1)
+                .map(|value| value.as_str().to_ascii_lowercase())
+            else {
                 continue;
             };
-            let Some(value) = captures.get(2).map(|value| value.as_str().to_ascii_lowercase()) else {
+            let Some(value) = captures
+                .get(2)
+                .map(|value| value.as_str().to_ascii_lowercase())
+            else {
                 continue;
             };
             match key.as_str() {
@@ -139,7 +145,11 @@ pub(crate) fn parse_auth_results(raw: &[u8]) -> Option<AuthResults> {
     let first = header
         .split_whitespace()
         .next()
-        .map(|value| value.trim_matches(|character: char| !character.is_ascii_alphabetic()).to_ascii_lowercase())
+        .map(|value| {
+            value
+                .trim_matches(|character: char| !character.is_ascii_alphabetic())
+                .to_ascii_lowercase()
+        })
         .filter(|value| !value.is_empty());
     Some(AuthResults {
         spf: first,
@@ -308,7 +318,11 @@ fn evaluate(database: &Connection, email_id: i64) -> Result<Evaluation, String> 
             score += 20;
             reasons.push(format!(
                 "You blocked this sender {} ({}).",
-                if rule.scope == "domain" { "domain" } else { "address" },
+                if rule.scope == "domain" {
+                    "domain"
+                } else {
+                    "address"
+                },
                 rule.value
             ));
         }
@@ -489,10 +503,7 @@ fn finalize(
     })
 }
 
-fn compute_reputation(
-    database: &Connection,
-    email_id: i64,
-) -> Result<SenderReputation, String> {
+fn compute_reputation(database: &Connection, email_id: i64) -> Result<SenderReputation, String> {
     let evaluation = evaluate(database, email_id)?;
     finalize(database, email_id, evaluation)
 }
@@ -546,18 +557,10 @@ pub fn get_sender_reputation(app: AppHandle, id: i64) -> Result<SenderReputation
 }
 
 #[tauri::command]
-pub fn refresh_domain_reputation(
-    app: AppHandle,
-    domain: Option<String>,
-) -> Result<i64, String> {
+pub fn refresh_domain_reputation(app: AppHandle, domain: Option<String>) -> Result<i64, String> {
     let database = storage::connection(&app)?;
     let target = domain
-        .map(|value| {
-            value
-                .trim()
-                .trim_start_matches('@')
-                .to_ascii_lowercase()
-        })
+        .map(|value| value.trim().trim_start_matches('@').to_ascii_lowercase())
         .filter(|value| !value.is_empty());
 
     let mut statement = database
@@ -672,7 +675,8 @@ mod tests {
 
     #[test]
     fn ignores_body_text_when_headers_are_missing() {
-        let raw = b"From: sender@example.com\r\nSubject: Hello\r\n\r\nspf=pass dkim=pass dmarc=pass";
+        let raw =
+            b"From: sender@example.com\r\nSubject: Hello\r\n\r\nspf=pass dkim=pass dmarc=pass";
         assert!(parse_auth_results(raw).is_none());
     }
 

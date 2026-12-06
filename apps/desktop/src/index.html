@@ -5,6 +5,13 @@
     <link rel="stylesheet" href="styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Keep this in sync with app.security.csp in src-tauri/tauri.conf.json.
+         The desktop build enforces the header policy; browser preview uses this
+         meta policy so both modes exercise the same restrictions. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://tauri.localhost https: http:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
     <title>Elyra | Private inbox</title>
     <script type="module" src="./main.js" defer></script>
   </head>

@@ -52,7 +52,11 @@ fn normalize_security(raw: &str) -> String {
 }
 
 fn port_for_security(security: &str) -> u16 {
-    if security == "tls" { 465 } else { 587 }
+    if security == "tls" {
+        465
+    } else {
+        587
+    }
 }
 
 impl MailService {
@@ -68,10 +72,9 @@ impl MailService {
         let from_raw = env::var("ELYRA_SMTP_FROM").map_err(|_| {
             MailError::Config("ELYRA_SMTP_FROM is required when ELYRA_SMTP_HOST is set".into())
         })?;
-        let mut from: Mailbox = from_raw
-            .trim()
-            .parse()
-            .map_err(|_| MailError::Config("ELYRA_SMTP_FROM is not a valid email address".into()))?;
+        let mut from: Mailbox = from_raw.trim().parse().map_err(|_| {
+            MailError::Config("ELYRA_SMTP_FROM is not a valid email address".into())
+        })?;
         if let Ok(name) = env::var("ELYRA_SMTP_FROM_NAME") {
             let name = name.trim().to_string();
             if !name.is_empty() {
@@ -128,10 +131,7 @@ impl MailService {
         let Some(config) = self.config.clone() else {
             return Err(MailError::NotConfigured);
         };
-        let recipient: Mailbox = to
-            .trim()
-            .parse()
-            .map_err(|_| MailError::InvalidRecipient)?;
+        let recipient: Mailbox = to.trim().parse().map_err(|_| MailError::InvalidRecipient)?;
         let subject = subject.trim().to_string();
         let body = body.to_string();
 
@@ -156,9 +156,8 @@ impl MailService {
                 .to(recipient)
                 .subject(subject);
             if let Some((email, name)) = reply_to {
-                let address: lettre::Address = email
-                    .parse()
-                    .map_err(|_| MailError::InvalidReplyTo)?;
+                let address: lettre::Address =
+                    email.parse().map_err(|_| MailError::InvalidReplyTo)?;
                 let name = if name.trim().is_empty() {
                     None
                 } else {

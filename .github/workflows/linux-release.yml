@@ -144,6 +144,38 @@ jobs:
           sha256sum -c ./*.sha256
           ls -lh
 
+      # Flatpak is an additive asset: if the runner cannot install the runtime
+      # or flatpak-builder breaks, the AppImage and .deb release must still ship.
+      - name: Install Flatpak tooling
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y flathub org.gnome.Platform//46 org.gnome.Sdk//46
+
+      - name: Build Flatpak bundle
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp "$PWD/dist/Elyra-latest-x64.deb" packaging/flatpak/Elyra-latest-x64.deb
+          flatpak-builder --disable-rofiles-fuse --force-clean \
+            --repo="$PWD/packaging/flatpak/repo" \
+            "$PWD/packaging/flatpak/build-dir" \
+            "$PWD/packaging/flatpak/com.elyra.desktop.yml"
+          flatpak build-bundle "$PWD/packaging/flatpak/repo" \
+            "$PWD/dist/Elyra-latest-x64.flatpak" com.elyra.desktop
+          cp "$PWD/dist/Elyra-latest-x64.flatpak" "$PWD/dist/Elyra-${VERSION}-x64.flatpak"
+          cd "$PWD/dist"
+          for file in Elyra-*.flatpak; do
+            sha256sum "$file" > "$file.sha256"
+          done
+          sha256sum -c ./*.flatpak.sha256
+          ls -lh Elyra-*.flatpak
+
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
         with:

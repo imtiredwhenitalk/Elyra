@@ -161,12 +161,38 @@ jobs:
           }
 
           $manifestJson = $manifest | ConvertTo-Json -Depth 6
+          $manifestPath = Join-Path $dist "latest.json"
           [System.IO.File]::WriteAllText(
-            (Join-Path $dist "latest.json"),
+            $manifestPath,
             $manifestJson,
             (New-Object System.Text.UTF8Encoding $false)
           )
-          Write-Host "Wrote signed update manifest for $version"
+
+          # Validate the signed feed before it is published. A signed installer
+          # is useless if the runtime public key is missing or the manifest
+          # points at an unsigned/relative asset, so fail the release instead.
+          $written = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          if ($written.version -ne $version) {
+            throw "latest.json version '$($written.version)' does not match $version."
+          }
+          $platforms = @($written.platforms.PSObject.Properties)
+          if ($platforms.Count -eq 0) { throw "latest.json has no platforms." }
+          foreach ($entry in $platforms) {
+            if ([string]::IsNullOrWhiteSpace($entry.Value.signature)) {
+              throw "latest.json platform '$($entry.Name)' has an empty signature."
+            }
+            if ($entry.Value.url -notmatch '^https://') {
+              throw "latest.json platform '$($entry.Name)' must use an absolute HTTPS URL."
+            }
+          }
+
+          # tauri.conf.json intentionally keeps an empty pubkey placeholder;
+          # the real key is the compile-time Rust constant. Confirm it exists.
+          $updatesSource = Get-Content (Join-Path $env:GITHUB_WORKSPACE "apps/desktop/src-tauri/src/updates.rs") -Raw
+          if ($updatesSource -notmatch 'UPDATE_PUBLIC_KEY:\s*&str\s*=\s*"([^"]+)"' -or [string]::IsNullOrWhiteSpace($Matches[1])) {
+            throw "apps/desktop/src-tauri/src/updates.rs has no UPDATE_PUBLIC_KEY; the updater cannot verify signed releases."
+          }
+          Write-Host "Validated latest.json ($($platforms.Count) platform entries) against the embedded updater public key."
 
       - name: Warn when release is unsigned
         if: ${{ env.TAURI_SIGNING_PRIVATE_KEY == '' }}

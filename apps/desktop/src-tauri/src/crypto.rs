@@ -118,7 +118,9 @@ fn active_identity_key(database: &rusqlite::Connection) -> Result<(i64, String, 
         .ok_or_else(|| "No active Ed25519 identity key found.".to_string())?;
     let private_key = secrets::get_secret(&secrets::crypto_key_user(id))
         .map_err(|error| format!("Could not read identity private key: {error}"))?
-        .ok_or_else(|| "Active identity private key is missing from the OS keychain.".to_string())?;
+        .ok_or_else(|| {
+            "Active identity private key is missing from the OS keychain.".to_string()
+        })?;
     let _ = public_key;
     Ok((id, fingerprint, private_key))
 }
@@ -142,7 +144,9 @@ fn ensure_sender_trust(
         "verified" => Ok((public_key, trust_state)),
         "revoked" => Err("Sender key is revoked; message opening is blocked.".to_string()),
         "changed" => Err("Sender key changed; verify the fingerprint before opening.".to_string()),
-        "unverified" => Err("Sender key is unverified; verify the fingerprint before opening.".to_string()),
+        "unverified" => {
+            Err("Sender key is unverified; verify the fingerprint before opening.".to_string())
+        }
         other => Err(format!("Sender trust state is unknown: {other}")),
     }
 }
@@ -164,22 +168,18 @@ pub fn seal_message_envelope(
             "SELECT trust_state, encryption_public_key, encryption_fingerprint
              FROM crypto_contacts WHERE id = ?1",
             params![recipient_id],
-            |row| {
-                Ok((
-                    row.get(0)?,
-                    row.get(1)?,
-                    row.get(2)?,
-                ))
-            },
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "Recipient key not found.".to_string())?;
     if recipient_trust_state != "verified" {
-        return Err("Recipient key is not verified; verify the fingerprint before sending.".to_string());
+        return Err(
+            "Recipient key is not verified; verify the fingerprint before sending.".to_string(),
+        );
     }
-    let recipient_public_key =
-        recipient_public_key.ok_or_else(|| "Recipient X25519 encryption key is not imported.".to_string())?;
+    let recipient_public_key = recipient_public_key
+        .ok_or_else(|| "Recipient X25519 encryption key is not imported.".to_string())?;
     let recipient_encryption_key_id = recipient_encryption_key_id
         .ok_or_else(|| "Recipient X25519 encryption fingerprint is missing.".to_string())?;
     let (identity_id, sender_fingerprint, sender_private_key) = active_identity_key(&database)?;
@@ -201,15 +201,11 @@ pub fn seal_message_envelope(
 }
 
 #[tauri::command]
-pub fn open_message_envelope(
-    app: AppHandle,
-    envelope_json: String,
-) -> Result<String, String> {
+pub fn open_message_envelope(app: AppHandle, envelope_json: String) -> Result<String, String> {
     let database = storage::connection(&app)?;
     let envelope = MessageEnvelope::from_json(&envelope_json)
         .map_err(|error| format!("Could not decode Elyra message envelope: {error}"))?;
-    let (sender_public_key, _) =
-        ensure_sender_trust(&database, &envelope.sender_identity_key_id)?;
+    let (sender_public_key, _) = ensure_sender_trust(&database, &envelope.sender_identity_key_id)?;
 
     let recipient_key_id = envelope
         .recipient_ciphertexts

@@ -23,7 +23,13 @@ const BRANDS: &[(&str, &[&str])] = &[
     ("paypal", &["paypal.com", "paypal.me"]),
     (
         "microsoft",
-        &["microsoft.com", "outlook.com", "live.com", "office.com", "microsoftonline.com"],
+        &[
+            "microsoft.com",
+            "outlook.com",
+            "live.com",
+            "office.com",
+            "microsoftonline.com",
+        ],
     ),
     ("google", &["google.com", "gmail.com"]),
     ("apple", &["apple.com", "icloud.com", "me.com"]),
@@ -236,7 +242,11 @@ pub(crate) fn brand_impersonation(display: &str, address: Option<&str>) -> Optio
             "The sender domain {domain} uses punycode, which is often used to imitate a trusted brand."
         ));
     }
-    let local = address.split('@').next().unwrap_or_default().to_ascii_lowercase();
+    let local = address
+        .split('@')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let display = display.to_ascii_lowercase();
     let normalized = normalize_lookalike(&domain);
     for &(brand, official) in BRANDS {
@@ -278,9 +288,11 @@ fn attachment_reasons(database: &Connection, email_id: i64) -> Result<Vec<String
             let detail = serde_json::from_str::<Vec<String>>(&stored_reasons)
                 .ok()
                 .and_then(|items| items.into_iter().next());
-            reasons.push(detail.unwrap_or_else(|| {
-                format!("The message includes a risky attachment ({name}).")
-            }));
+            reasons.push(
+                detail.unwrap_or_else(|| {
+                    format!("The message includes a risky attachment ({name}).")
+                }),
+            );
             break;
         }
     }
@@ -535,13 +547,21 @@ pub fn analyze_message(
                 score += 45;
                 reasons.push(format!(
                     "Threat intelligence flagged {} as malicious.",
-                    if scan.host.is_empty() { &scan.url } else { &scan.host }
+                    if scan.host.is_empty() {
+                        &scan.url
+                    } else {
+                        &scan.host
+                    }
                 ));
             } else if scan.verdict == "suspicious" {
                 score += 22;
                 reasons.push(format!(
                     "Threat intelligence marked {} as suspicious.",
-                    if scan.host.is_empty() { &scan.url } else { &scan.host }
+                    if scan.host.is_empty() {
+                        &scan.url
+                    } else {
+                        &scan.host
+                    }
                 ));
             }
             urls.push(scan);

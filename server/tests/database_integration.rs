@@ -204,7 +204,10 @@ async fn cursor_upserts_and_notifications_follow_their_users() {
         .fetch_one(&pool)
         .await
         .expect("read notification");
-    assert!(!still_unread, "another user must not be able to mark it read");
+    assert!(
+        !still_unread,
+        "another user must not be able to mark it read"
+    );
 
     sqlx::query("UPDATE notifications SET is_read = TRUE WHERE id = $1 AND recipient_id = $2")
         .bind(notification_id)

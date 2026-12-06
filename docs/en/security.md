@@ -135,6 +135,22 @@ inserted into the DOM. This prevents provider-supplied HTML and scripts from
 executing in the webview. Attachments are shown as metadata and risk cards;
 Elyra does not open or execute attachments in the webview.
 
+### Content Security Policy
+
+The desktop webview ships a restrictive Content Security Policy in
+`apps/desktop/src-tauri/tauri.conf.json` (`app.security.csp`). The same policy is
+mirrored by a `<meta http-equiv="Content-Security-Policy">` tag in
+`apps/desktop/src/index.html`, so the browser preview exercises the same rules as
+the desktop build. Scripts must load from the app origin (`script-src 'self'`);
+there are no inline scripts or inline event handlers. `object-src` and
+`base-uri` are locked down, framing is disabled, and only the app origin, the
+Tauri IPC bridge, and user-configured HTTP/HTTPS mail servers are reachable.
+
+When a resource is blocked, the frontend listens for
+`securitypolicyviolation` and records a `csp.violation` event in **Settings →
+Diagnostics** instead of failing silently. Keep the policy and the meta tag in
+sync when adding a dependency, font, or network origin.
+
 ## Cryptographic controls
 
 The desktop crypto boundary is `apps/desktop/src-tauri/src/crypto.rs`, backed by

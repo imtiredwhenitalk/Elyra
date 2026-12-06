@@ -102,7 +102,10 @@ fn clean_url(value: &str) -> String {
     value
         .trim()
         .trim_end_matches(|character: char| {
-            matches!(character, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}')
+            matches!(
+                character,
+                '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}'
+            )
         })
         .to_string()
 }
@@ -129,11 +132,17 @@ pub(crate) fn extract_urls(text: &str) -> Vec<String> {
 pub(crate) fn link_pairs(html: &str) -> Vec<(String, String)> {
     let mut pairs = Vec::new();
     for captures in anchor_regex().captures_iter(html) {
-        let href = captures.get(1).map(|value| value.as_str()).unwrap_or_default();
+        let href = captures
+            .get(1)
+            .map(|value| value.as_str())
+            .unwrap_or_default();
         if !href.starts_with("http://") && !href.starts_with("https://") {
             continue;
         }
-        let text = captures.get(2).map(|value| value.as_str()).unwrap_or_default();
+        let text = captures
+            .get(2)
+            .map(|value| value.as_str())
+            .unwrap_or_default();
         let visible = url_regex()
             .find(text)
             .map(|found| clean_url(found.as_str()))
@@ -300,9 +309,18 @@ fn virustotal_lookup(client: &Client, key: &str, url: &str) -> Result<ProviderVe
     let stats = payload
         .pointer("/data/attributes/last_analysis_stats")
         .ok_or_else(|| "VirusTotal response did not include analysis statistics".to_string())?;
-    let malicious = stats.get("malicious").and_then(|value| value.as_i64()).unwrap_or(0);
-    let suspicious = stats.get("suspicious").and_then(|value| value.as_i64()).unwrap_or(0);
-    let harmless = stats.get("harmless").and_then(|value| value.as_i64()).unwrap_or(0);
+    let malicious = stats
+        .get("malicious")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0);
+    let suspicious = stats
+        .get("suspicious")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0);
+    let harmless = stats
+        .get("harmless")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0);
     let verdict = if malicious > 0 {
         "malicious"
     } else if suspicious > 0 {
@@ -351,7 +369,9 @@ fn google_lookup(
     if !status.is_success() {
         let detail = response.text().unwrap_or_default();
         let short = detail.chars().take(160).collect::<String>();
-        return Err(format!("Google Safe Browsing returned HTTP {status}: {short}"));
+        return Err(format!(
+            "Google Safe Browsing returned HTTP {status}: {short}"
+        ));
     }
     let payload: serde_json::Value = response
         .json()
@@ -363,10 +383,7 @@ fn google_lookup(
                 .get("threatType")
                 .and_then(|value| value.as_str())
                 .unwrap_or("MALWARE");
-            if let Some(flagged) = item
-                .pointer("/threat/url")
-                .and_then(|value| value.as_str())
-            {
+            if let Some(flagged) = item.pointer("/threat/url").and_then(|value| value.as_str()) {
                 if let Some(host) = host_of(flagged) {
                     matches.insert(host, threat_type.to_string());
                 }
@@ -379,15 +396,13 @@ fn google_lookup(
         let verdict = match matches.get(&host) {
             Some(threat_type) => ProviderVerdict {
                 provider: integrations::GOOGLE_SAFE_BROWSING.to_string(),
-                label: integrations::provider_label(integrations::GOOGLE_SAFE_BROWSING)
-                    .to_string(),
+                label: integrations::provider_label(integrations::GOOGLE_SAFE_BROWSING).to_string(),
                 verdict: "malicious".to_string(),
                 detail: format!("Google Safe Browsing matched {threat_type}"),
             },
             None => ProviderVerdict {
                 provider: integrations::GOOGLE_SAFE_BROWSING.to_string(),
-                label: integrations::provider_label(integrations::GOOGLE_SAFE_BROWSING)
-                    .to_string(),
+                label: integrations::provider_label(integrations::GOOGLE_SAFE_BROWSING).to_string(),
                 verdict: "safe".to_string(),
                 detail: "No Google Safe Browsing matches".to_string(),
             },
@@ -562,7 +577,9 @@ pub(crate) fn validate_provider(provider: &str, key: &str) -> Result<String, Str
             match response.status().as_u16() {
                 200 => Ok("VirusTotal accepted the API key.".to_string()),
                 401 | 403 => Err("VirusTotal rejected this API key.".to_string()),
-                status => Err(format!("VirusTotal returned HTTP {status} while validating the key.")),
+                status => Err(format!(
+                    "VirusTotal returned HTTP {status} while validating the key."
+                )),
             }
         }
         integrations::GOOGLE_SAFE_BROWSING => {
@@ -588,7 +605,10 @@ pub(crate) fn validate_provider(provider: &str, key: &str) -> Result<String, Str
             if status.is_success() {
                 Ok("Google Safe Browsing accepted the API key.".to_string())
             } else if status.as_u16() == 400 || status.as_u16() == 403 {
-                Err("Google Safe Browsing rejected this API key or the API is not enabled.".to_string())
+                Err(
+                    "Google Safe Browsing rejected this API key or the API is not enabled."
+                        .to_string(),
+                )
             } else {
                 Err(format!(
                     "Google Safe Browsing returned HTTP {status} while validating the key."

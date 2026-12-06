@@ -5,11 +5,11 @@
 
 Elyra 0.5.0 ships a 64-bit Linux desktop build from the same Tauri 2 source as
 the Windows app. The `Release Linux` workflow (`.github/workflows/linux-release.yml`)
-builds an **AppImage** and a **Debian package** for `x86_64` on every `v*` tag and
-on manual dispatch, with stable asset names and SHA-256 checksums. An AUR-style
-[`PKGBUILD`](../../packaging/linux/PKGBUILD) is included in the repository for Arch
-Linux. A Flatpak is **not shipped**; the investigation and the remaining work are
-[documented below](#flatpak-investigation).
+builds an **AppImage**, a **Debian package** and a **Flatpak bundle** for
+`x86_64` on every `v*` tag and on manual dispatch, with stable asset names and
+SHA-256 checksums. An AUR-style [`PKGBUILD`](../../packaging/linux/PKGBUILD) is
+included in the repository for Arch Linux. Flatpak details, sandbox permissions
+and the Flathub status are [documented below](#flatpak).
 
 > **Configuration note.** The workflow passes `--bundles appimage deb` to the
 > Tauri CLI, so it builds Linux packages even if the shared
@@ -28,6 +28,7 @@ available as the `elyra-linux-x64` artifact on the workflow run. See
 | :--- | :--- | :--- |
 | Debian, Ubuntu, Linux Mint, Pop!_OS | `.deb` | `sudo apt install ./Elyra-latest-x64.deb` |
 | Any glibc-based x86_64 distribution | AppImage | `chmod +x Elyra-latest-x64.AppImage && ./Elyra-latest-x64.AppImage` |
+| Immutable / sandboxed distros, Fedora, Silverblue, Kinoite | Flatpak | `flatpak install --user Elyra-latest-x64.flatpak` |
 | Arch, Manjaro, EndeavourOS | PKGBUILD | `makepkg -si` from `packaging/linux` |
 
 ### Verify a download
@@ -76,6 +77,32 @@ sudo apt install ./Elyra-latest-x64.deb
 `apt` resolves and installs the WebKitGTK 4.1 and GTK 3 runtime dependencies
 declared in the package. The binary is installed under `/usr/bin` and the
 launcher appears as **Elyra** in the application menu.
+
+### Flatpak
+
+```sh
+flatpak install --user Elyra-latest-x64.flatpak
+flatpak run com.elyra.desktop
+```
+
+The bundle uses the GNOME 46 runtime, which provides GTK 3, WebKitGTK 4.1 and
+libsoup 3. It is built from the same `.deb` binary as the other Linux assets, so
+all three formats ship byte-for-byte the same executable. The manifest lives at
+[`packaging/flatpak/com.elyra.desktop.yml`](../../packaging/flatpak/com.elyra.desktop.yml).
+
+The sandbox grants only what the app needs: outbound network for IMAP/SMTP/HTTPS,
+Wayland or X11 plus IPC for the webview, GPU access for rendering, the
+`org.freedesktop.secrets` session bus for keychain-backed credentials and the
+Downloads folder for attachments. The local SQLite mailbox lives in the app's
+persisted data directory (`~/.var/app/com.elyra.desktop/.local/share/com.elyra.desktop`),
+so it survives updates. No home directory or arbitrary host filesystem access is
+granted.
+
+If the secret service is unavailable inside the sandbox, cloud sign-in may be
+unavailable and secrets fall back to the same local behaviour as a non-Flatpak
+install; local mail and app-password IMAP/SMTP accounts keep working. Flathub
+submission is not automated yet — the manifest and metainfo are ready for a
+maintainer-owned submission.
 
 ### Arch Linux (PKGBUILD)
 
@@ -206,8 +233,10 @@ does not group with its launcher, compare `xprop WM_CLASS` with
 | :--- | :--- |
 | `Elyra-latest-x64.AppImage` | Stable AppImage used by the docs and PKGBUILD. |
 | `Elyra-latest-x64.deb` | Stable Debian package. |
+| `Elyra-latest-x64.flatpak` | Stable single-file Flatpak bundle. |
 | `Elyra-<version>-x64.AppImage` | Versioned copy of the same build. |
 | `Elyra-<version>-x64.deb` | Versioned copy of the same build. |
+| `Elyra-<version>-x64.flatpak` | Versioned copy of the same Flatpak bundle. |
 | `<name>.sha256` | SHA-256 digest of each asset above. |
 
 `<version>` is read from `apps/desktop/src-tauri/tauri.conf.json`, so the asset
@@ -220,37 +249,36 @@ checksums. The job uses `contents: write` only for publication; the build job
 remains read-only. If the variable is ever disabled, the files are still
 available from the `elyra-linux-x64` workflow artifact.
 
-## Flatpak investigation
+## Flatpak
 
-**Decision: not shipped in 0.5.0.** AppImage and `.deb` cover the current Linux
-requests with the existing Tauri bundler and release workflow; adding Flatpak
-would require a separate sandbox build, a runtime dependency decision, and a
-Flathub submission owner. This is a packaging gap, not a runtime limitation.
+Flatpak packaging is shipped from the same release workflow. The manifest at
+[`packaging/flatpak/com.elyra.desktop.yml`](../../packaging/flatpak/com.elyra.desktop.yml)
+extracts the already-built Debian package into a single-file bundle, so the
+Flatpak build needs no network access inside `flatpak-builder` and cannot drift
+from the AppImage and `.deb` binaries. The release job installs the GNOME 46
+runtime and SDK, builds the bundle, writes `Elyra-latest-x64.flatpak.sha256`,
+and uploads it next to the other Linux assets.
 
-What would be needed:
+Build locally from a release `.deb`:
 
-1. A `com.github.imtiredwhenitalk.Elyra.yml` manifest using `flatpak-builder`
-   with the GNOME or Freedesktop SDK/runtime that provides WebKitGTK 4.1 and
-   libsoup 3 (for example `org.gnome.Sdk//46`), plus the Rust toolchain
-   extension or a tarball of the source with vendored Cargo dependencies.
-2. The app must be built inside the sandbox from source. A Tauri AppImage is
-   not a good Flatpak source: its FUSE-based runtime, bundled loader, and
-   `Exec` path do not fit the Flatpak sandbox. Use the Tauri source build with
-   the Linux targets instead.
-3. Sandbox permissions for IMAP, SMTP, and HTTPS network access; the
-   `org.freedesktop.secrets` session bus for keychain-backed secrets; XDG data
-   and config directories for the local SQLite database; desktop portals,
-   Wayland/X11, and IPC for the webview and window integration.
-4. A `.desktop` entry named after the Flatpak application ID with
-   `Exec=elyra`, the 256x256 hicolor icon, a metainfo/appdata XML file with
-   content rating, summaries, and screenshots, and a license file.
-5. A release job that runs `flatpak-builder`, exports a single `.flatpak`
-   bundle, and smoke-tests `flatpak run`, then a Flathub submission and review.
-   Verify the WebKitGTK 4.1 runtime stays available across supported runtime
-   branches before committing to the format.
+```sh
+cd packaging/flatpak
+cp /path/to/Elyra-latest-x64.deb .
+flatpak-builder --user --install --force-clean build-dir com.elyra.desktop.yml
+flatpak run com.elyra.desktop
+```
 
-Revisit this when a maintainer owns the Flathub submission and the CI can build
-and test a sandbox build on every tag.
+Export a distributable bundle:
+
+```sh
+flatpak-builder --repo=repo --force-clean build-dir com.elyra.desktop.yml
+flatpak build-bundle repo Elyra-latest-x64.flatpak com.elyra.desktop
+```
+
+See [`packaging/flatpak/README.md`](../../packaging/flatpak/README.md) for the
+permission table and keychain behaviour inside the sandbox. Publishing to
+Flathub is still maintainer-owned: a Flathub build would replace the prebuilt
+`.deb` source with vendored Cargo and npm sources.
 
 ## Updates and uninstall
 
@@ -261,6 +289,10 @@ and test a sandbox build on every tag.
   `sudo apt remove elyra` uninstalls the package.
 - **Arch:** `pacman -Suy elyra` after the PKGBUILD is updated;
   `sudo pacman -Rns elyra` removes the package.
+- **Flatpak:** `flatpak update com.elyra.desktop` upgrades the installed bundle;
+  `flatpak uninstall com.elyra.desktop` removes it. The local mailbox lives in
+  `~/.var/app/com.elyra.desktop/.local/share/com.elyra.desktop` and survives
+  updates.
 - Local mail, settings, and scan results are not deleted by uninstalling. Open
   **Settings → Diagnostics** in the app to see the exact data path; remove it
   manually only after backing up anything you need.

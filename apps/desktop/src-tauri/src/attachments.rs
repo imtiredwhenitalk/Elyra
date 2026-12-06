@@ -214,7 +214,19 @@ fn is_executable_extension(extension: &str) -> bool {
 fn is_script_extension(extension: &str) -> bool {
     matches!(
         extension,
-        "js" | "jse" | "vbs" | "vbe" | "wsf" | "wsh" | "hta" | "bat" | "cmd" | "ps1" | "sh" | "py" | "rb" | "pl"
+        "js" | "jse"
+            | "vbs"
+            | "vbe"
+            | "wsf"
+            | "wsh"
+            | "hta"
+            | "bat"
+            | "cmd"
+            | "ps1"
+            | "sh"
+            | "py"
+            | "rb"
+            | "pl"
     )
 }
 
@@ -232,14 +244,39 @@ fn is_macro_extension(extension: &str) -> bool {
 fn is_archive_extension(extension: &str) -> bool {
     matches!(
         extension,
-        "zip" | "rar" | "7z" | "gz" | "bz2" | "xz" | "tar" | "cab" | "arj" | "lzh" | "z" | "tgz" | "tbz2"
+        "zip"
+            | "rar"
+            | "7z"
+            | "gz"
+            | "bz2"
+            | "xz"
+            | "tar"
+            | "cab"
+            | "arj"
+            | "lzh"
+            | "z"
+            | "tgz"
+            | "tbz2"
     )
 }
 
 fn is_document_extension(extension: &str) -> bool {
     matches!(
         extension,
-        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "odt" | "ods" | "odp" | "rtf" | "txt" | "csv" | "md"
+        "pdf"
+            | "doc"
+            | "docx"
+            | "xls"
+            | "xlsx"
+            | "ppt"
+            | "pptx"
+            | "odt"
+            | "ods"
+            | "odp"
+            | "rtf"
+            | "txt"
+            | "csv"
+            | "md"
     )
 }
 
@@ -253,7 +290,21 @@ fn is_image_extension(extension: &str) -> bool {
 fn is_disguised_extension(extension: &str) -> bool {
     matches!(
         extension,
-        "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "rtf" | "csv" | "jpg" | "jpeg" | "png" | "gif" | "zip"
+        "pdf"
+            | "doc"
+            | "docx"
+            | "xls"
+            | "xlsx"
+            | "ppt"
+            | "pptx"
+            | "txt"
+            | "rtf"
+            | "csv"
+            | "jpg"
+            | "jpeg"
+            | "png"
+            | "gif"
+            | "zip"
     )
 }
 
@@ -270,13 +321,10 @@ fn looks_like_text(bytes: &[u8]) -> bool {
         return false;
     }
     let sample = &bytes[..bytes.len().min(4096)];
-    sample.iter().all(|byte| {
-        matches!(*byte, 9 | 10 | 13) || (32..=126).contains(byte) || *byte >= 0x80
-    }) && sample
+    sample
         .iter()
-        .filter(|byte| **byte < 0x09)
-        .count()
-        == 0
+        .all(|byte| matches!(*byte, 9 | 10 | 13) || (32..=126).contains(byte) || *byte >= 0x80)
+        && sample.iter().filter(|byte| **byte < 0x09).count() == 0
 }
 
 fn sniff_mime(bytes: &[u8]) -> Option<String> {
@@ -565,9 +613,8 @@ fn assess(name: &str, declared_mime: &str, content: Option<&[u8]>) -> Assessment
         );
     } else if detected_mime == "image/svg+xml" {
         score += 10;
-        reasons.push(
-            "The attachment is an SVG image, which can contain active content.".to_string(),
-        );
+        reasons
+            .push("The attachment is an SVG image, which can contain active content.".to_string());
     }
 
     let score = score.min(100);
@@ -722,17 +769,9 @@ fn clamav_scan(database: &Connection, id: i64, bytes: &[u8]) -> Result<ClamOutco
     }
 }
 
-fn scan_one(
-    database: &Connection,
-    id: i64,
-    run_clamav: bool,
-) -> Result<AttachmentScan, String> {
+fn scan_one(database: &Connection, id: i64, run_clamav: bool) -> Result<AttachmentScan, String> {
     let stored = load_attachment(database, id)?;
-    let assessment = assess(
-        &stored.name,
-        &stored.mime_type,
-        stored.content.as_deref(),
-    );
+    let assessment = assess(&stored.name, &stored.mime_type, stored.content.as_deref());
     let sha256 = stored.content.as_deref().map(sha256_of);
     let mut risk = assessment.risk.clone();
     let mut score = assessment.score;
@@ -821,10 +860,7 @@ fn attachment_ids(database: &Connection, email_id: Option<i64>) -> Result<Vec<i6
     Ok(ids)
 }
 
-pub(crate) fn scan_email_attachments(
-    database: &Connection,
-    email_id: i64,
-) -> Result<i64, String> {
+pub(crate) fn scan_email_attachments(database: &Connection, email_id: i64) -> Result<i64, String> {
     if !setting_enabled(database, "attachment_scanning", true) {
         return Ok(0);
     }
@@ -945,9 +981,7 @@ pub fn scan_attachment_external(
             "failure",
             &format!("VirusTotal rejected attachment #{id}: HTTP {status}"),
         );
-        return Err(format!(
-            "VirusTotal returned HTTP {status}: {short}"
-        ));
+        return Err(format!("VirusTotal returned HTTP {status}: {short}"));
     }
     let payload: serde_json::Value = response
         .json()
@@ -986,9 +1020,7 @@ pub fn scan_attachment_external(
             .and_then(|value| value.as_str())
             .unwrap_or("");
         if analysis_status == "completed" {
-            stats = payload
-                .pointer("/data/attributes/stats")
-                .cloned();
+            stats = payload.pointer("/data/attributes/stats").cloned();
             break;
         }
         if attempt < 3 {
@@ -1020,12 +1052,18 @@ pub fn scan_attachment_external(
         return Ok(view_of(&load_attachment(&database, stored.id)?));
     };
 
-    let malicious = stats.get("malicious").and_then(|value| value.as_i64()).unwrap_or(0);
+    let malicious = stats
+        .get("malicious")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0);
     let suspicious = stats
         .get("suspicious")
         .and_then(|value| value.as_i64())
         .unwrap_or(0);
-    let harmless = stats.get("harmless").and_then(|value| value.as_i64()).unwrap_or(0);
+    let harmless = stats
+        .get("harmless")
+        .and_then(|value| value.as_i64())
+        .unwrap_or(0);
     let undetected = stats
         .get("undetected")
         .and_then(|value| value.as_i64())

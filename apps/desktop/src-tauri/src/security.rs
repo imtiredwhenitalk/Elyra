@@ -40,7 +40,12 @@ pub fn initialize(app: &AppHandle) -> Result<(), String> {
             CREATE INDEX IF NOT EXISTS idx_audit_events_created_at ON audit_events(created_at DESC);",
         )
         .map_err(|error| error.to_string())?;
-    record_event(&database, "security.initialized", "success", "Local security controls initialized")?;
+    record_event(
+        &database,
+        "security.initialized",
+        "success",
+        "Local security controls initialized",
+    )?;
     let _ = get_status(&database)?;
     Ok(())
 }
@@ -58,14 +63,23 @@ fn get_status(database: &Connection) -> Result<SecurityStatus, String> {
     let journal_mode = database
         .query_row("PRAGMA journal_mode", [], |row| row.get::<_, String>(0))
         .map_err(|error| error.to_string())?;
-    let checks = [foreign_keys, secure_delete, journal_mode.eq_ignore_ascii_case("wal")];
+    let checks = [
+        foreign_keys,
+        secure_delete,
+        journal_mode.eq_ignore_ascii_case("wal"),
+    ];
     let checks_passed = checks.iter().filter(|check| **check).count() as i64;
     let audit_events = database
         .query_row("SELECT COUNT(*) FROM audit_events", [], |row| row.get(0))
         .map_err(|error| error.to_string())?;
 
     Ok(SecurityStatus {
-        status: if checks_passed == checks.len() as i64 { "protected" } else { "attention" }.to_string(),
+        status: if checks_passed == checks.len() as i64 {
+            "protected"
+        } else {
+            "attention"
+        }
+        .to_string(),
         checks_passed,
         checks_total: checks.len() as i64,
         foreign_keys,
@@ -75,7 +89,12 @@ fn get_status(database: &Connection) -> Result<SecurityStatus, String> {
     })
 }
 
-pub(crate) fn record_event(database: &Connection, event_type: &str, outcome: &str, details: &str) -> Result<(), String> {
+pub(crate) fn record_event(
+    database: &Connection,
+    event_type: &str,
+    outcome: &str,
+    details: &str,
+) -> Result<(), String> {
     database
         .execute(
             "INSERT INTO audit_events (event_type, outcome, details) VALUES (?1, ?2, ?3)",
@@ -97,8 +116,17 @@ pub(crate) fn record_event(database: &Connection, event_type: &str, outcome: &st
 pub fn get_security_status(app: AppHandle) -> Result<SecurityStatus, String> {
     let database = storage::connection(&app)?;
     let status = get_status(&database)?;
-    let outcome = if status.status == "protected" { "success" } else { "warning" };
-    record_event(&database, "security.check", outcome, "SQLite security policy check completed")?;
+    let outcome = if status.status == "protected" {
+        "success"
+    } else {
+        "warning"
+    };
+    record_event(
+        &database,
+        "security.check",
+        outcome,
+        "SQLite security policy check completed",
+    )?;
     Ok(status)
 }
 

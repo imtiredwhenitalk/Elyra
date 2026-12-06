@@ -123,9 +123,7 @@ pub fn send_email(
             // send through the Elyra Cloud relay so mail still reaches external
             // addresses without extra configuration.
             match cloud::relay_send(&app, &to, &subject, &body) {
-                Ok(sender) => {
-                    mailbox::record_sent_email(&app, None, &sender, &to, &subject, &body)
-                }
+                Ok(sender) => mailbox::record_sent_email(&app, None, &sender, &to, &subject, &body),
                 Err(relay_error) => Err(format!(
                     "{env_error}. Elyra Cloud relay failed: {relay_error}"
                 )),

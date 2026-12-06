@@ -20,6 +20,12 @@ backups/
 !infrastructure/build/
 !infrastructure/build/*.sh
 
+# Flatpak build output and staged release packages
+packaging/flatpak/*.deb
+packaging/flatpak/*.flatpak
+packaging/flatpak/build-dir/
+packaging/flatpak/repo/
+
 # Rust build output
 target/
 **/target/
