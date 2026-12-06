@@ -70,6 +70,31 @@ Validation: [OK] `node --check` passes for all four frontend entries;
 `local-link.sh`; Rust formatting was applied locally and the Rust test/format
 checks are enforced by the Windows and Linux CI jobs.
 
+[200 OK] Hardened provider OAuth against stray loopback requests and account mix-ups:
+
+`receive_code` now answers `400 Bad Request` to callbacks whose `state` does not
+match (and to malformed callback URLs) and keeps waiting for the genuine callback
+until the original deadline; the state is verified before the provider `error`
+parameter, so a local stray request can no longer abort a valid sign-in.
+`oauth_start` now requires the token endpoint's ID token and checks its issuer,
+audience, expiry and provider-verified email before writing anything, so tokens
+are stored only for the address the provider confirmed. Added a Platform support
+table to the EN/UA OAuth guides and updated the command reference and
+troubleshooting rows. The Windows CI job now runs the OAuth unit tests, and the
+existing XOAUTH2 unit test compiles again (it was missing the
+`imap::Authenticator` trait import and had never been built).
+
+Files changed: `apps/desktop/src-tauri/src/oauth.rs`,
+`apps/desktop/src-tauri/src/providers.rs`, `.github/workflows/rust.yml`,
+`docs/en/oauth.md`, `docs/ua/oauth.md`, `docs/en/reference/tauri-commands.md`,
+`docs/ua/reference/tauri-commands.md`, `issues/README.md`,
+`issues/closed/006-oauth-hardening.md` (moved from `issues/open/`), `changes.md`.
+
+Validation: [OK] five new unit tests cover identity verification and the
+non-fatal loopback callback; [OK] the documentation checker passes for 47 pages;
+[OK] the Windows `Desktop shell` job compiles the lib tests and runs
+`cargo test -p tauri-app --lib oauth::tests` before the Tauri build.
+
 [200 OK] Added a bilingual documentation link and anchor audit:
 
 Added `infrastructure/ci/check_docs.py`, a dependency-free Python 3 checker for
@@ -79,7 +104,7 @@ and English explicit anchors missing from the Ukrainian counterpart. Targets are
 compared with exact letter case, so a link that works only on a case-insensitive
 filesystem fails locally instead of waiting for Linux CI. Fixed the 14 links that
 used `architecture.md` instead of the tracked `ARCHITECTURE.md` in both
-documentation trees, and the same path in `ai.md`. Added eleven unit tests in
+documentation trees, and the same path in `ai.md`. Added twelve unit tests in
 `infrastructure/ci/test_check_docs.py`, the `Docs` workflow
 (`.github/workflows/docs.yml`) for documentation changes and pushes to `main`,
 and a `workflow_dispatch` entry point on the `Rust` workflow so checks can be
@@ -98,7 +123,7 @@ Files changed: new `infrastructure/ci/check_docs.py`, new
 
 Validation: [OK] `python infrastructure/ci/check_docs.py` passes for 47 pages;
 [OK] `python -m unittest discover -s infrastructure/ci -p "test_*.py"` reports
-11 passing tests; [OK] the `Docs` CI job that first caught the letter-case links
+12 passing tests; [OK] the `Docs` CI job that first caught the letter-case links
 passes after the fix.
 
 [200 OK] Added deployment autoconfiguration and OpenCode server context:

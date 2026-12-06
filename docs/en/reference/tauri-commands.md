@@ -829,8 +829,10 @@ builds.
 ```
 
 Starts a native Authorization Code + PKCE flow: binds an ephemeral loopback
-listener, opens the browser, validates `state`, exchanges the code, and stores
-tokens in the OS keychain. `provider` accepts `google`/`microsoft` and the
+listener, opens the browser, validates `state`, exchanges the code, checks the
+ID token issuer, audience, expiry and provider-confirmed email, and stores
+tokens in the OS keychain. Stray callbacks receive `400 Bad Request` without
+ending the real sign-in. `provider` accepts `google`/`microsoft` and the
 account presets `gmail`/`outlook`. Returns metadata only:
 
 ```json
