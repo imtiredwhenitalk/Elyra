@@ -996,6 +996,7 @@ pub fn sync_all_accounts(app: AppHandle, limit: Option<u32>) -> Result<SyncSumma
 #[cfg(test)]
 mod tests {
     use super::*;
+    use imap::Authenticator;
 
     #[test]
     fn security_and_ports_are_normalized() {

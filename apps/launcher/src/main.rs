@@ -9,7 +9,9 @@
 use reqwest::{blocking::Client, StatusCode, Url};
 use sha2::{Digest, Sha256};
 use std::{
-    env, fmt::Write as _, fs,
+    env,
+    fmt::Write as _,
+    fs,
     io::{self, Read, Write},
     path::{Path, PathBuf},
     process::{Command, ExitCode, Stdio},
@@ -61,7 +63,8 @@ impl Options {
         let mut options = Self {
             command: CommandKind::Install,
             msi: None,
-            url: env::var("ELYRA_DOWNLOAD_URL").unwrap_or_else(|_| DEFAULT_DOWNLOAD_URL.to_string()),
+            url: env::var("ELYRA_DOWNLOAD_URL")
+                .unwrap_or_else(|_| DEFAULT_DOWNLOAD_URL.to_string()),
             sha256: env::var("ELYRA_MSI_SHA256").ok(),
             product_code: None,
             backup_data: None,
@@ -106,10 +109,7 @@ impl Options {
                 }
                 "--url" => {
                     index += 1;
-                    options.url = args
-                        .get(index)
-                        .ok_or("--url needs a download URL")?
-                        .clone();
+                    options.url = args.get(index).ok_or("--url needs a download URL")?.clone();
                 }
                 "--sha256" | "--checksum" => {
                     index += 1;
@@ -236,7 +236,13 @@ fn acquire_package(options: &Options) -> Result<(PathBuf, bool, Option<String>)>
     }
 
     println!("Downloading {}", options.url);
-    download_with_retry(&client, &options.url, &destination, expected.as_deref(), options)?;
+    download_with_retry(
+        &client,
+        &options.url,
+        &destination,
+        expected.as_deref(),
+        options,
+    )?;
     Ok((destination, true, expected))
 }
 
@@ -263,7 +269,9 @@ fn install(options: &Options) -> Result<()> {
         None => {
             println!("SHA-256: {actual_hash}");
             if options.require_checksum {
-                return Err("checksum verification was required but no digest was available".into());
+                return Err(
+                    "checksum verification was required but no digest was available".into(),
+                );
             }
             println!("No published checksum was found; the MSI signature and Windows Installer still apply.");
         }
@@ -278,7 +286,10 @@ fn install(options: &Options) -> Result<()> {
 
     if options.cleanup_downloads && downloaded {
         let _ = fs::remove_file(&msi_path);
-        println!("Removed the downloaded installer from {}", msi_path.display());
+        println!(
+            "Removed the downloaded installer from {}",
+            msi_path.display()
+        );
     }
 
     println!("\nElyra is installed.");
@@ -326,7 +337,9 @@ fn validate_url(url: &str, allow_insecure_http: bool) -> Result<Url> {
         "http" if allow_insecure_http || is_loopback(parsed.host_str().unwrap_or_default()) => {
             Ok(parsed)
         }
-        "http" => Err("plain HTTP downloads are disabled; use HTTPS or --allow-insecure-http".into()),
+        "http" => {
+            Err("plain HTTP downloads are disabled; use HTTPS or --allow-insecure-http".into())
+        }
         scheme => Err(format!("unsupported URL scheme: {scheme}").into()),
     }
 }
@@ -354,7 +367,10 @@ fn cleanup_downloads(verbose: bool) -> Result<()> {
         if !path.is_file() {
             continue;
         }
-        let name = path.file_name().and_then(|value| value.to_str()).unwrap_or("");
+        let name = path
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("");
         if !(name.starts_with("Elyra") || name.ends_with(".part") || name.ends_with(".msi")) {
             continue;
         }
@@ -398,7 +414,9 @@ fn download_with_retry(
                 // A corrupt partial file cannot be resumed; a network error can.
                 if let Some(hash) = expected {
                     if part.is_file()
-                        && sha256_file(&part).map(|value| value != hash).unwrap_or(true)
+                        && sha256_file(&part)
+                            .map(|value| value != hash)
+                            .unwrap_or(true)
                     {
                         let _ = fs::remove_file(&part);
                     }
@@ -423,7 +441,11 @@ fn download_once(
     expected: Option<&str>,
     options: &Options,
 ) -> Result<()> {
-    let mut offset = if part.is_file() { fs::metadata(part)?.len() } else { 0 };
+    let mut offset = if part.is_file() {
+        fs::metadata(part)?.len()
+    } else {
+        0
+    };
     if offset > 0 {
         println!("  Resuming from {:.1} MB", offset as f64 / 1_048_576.0);
     }
@@ -841,7 +863,11 @@ sibling <url>.sha256 file is used automatically when it is published."
 fn print_info() {
     header("Elyra Launcher");
     println!("Launcher version : {VERSION}");
-    println!("Platform         : {} {}", env::consts::OS, env::consts::ARCH);
+    println!(
+        "Platform         : {} {}",
+        env::consts::OS,
+        env::consts::ARCH
+    );
     println!("Download URL    : {}", DEFAULT_DOWNLOAD_URL);
     println!("Download folder : {}", download_directory().display());
     println!(
@@ -876,9 +902,8 @@ fn header(title: &str) {
 }
 
 fn launch_app() -> Result<()> {
-    let executable = find_app_executable().ok_or(
-        "Elyra is not installed yet. Run the launcher without arguments to install it.",
-    )?;
+    let executable = find_app_executable()
+        .ok_or("Elyra is not installed yet. Run the launcher without arguments to install it.")?;
 
     println!("Opening {}", executable.display());
     Command::new(&executable)

@@ -37,8 +37,8 @@ Start with the page that matches what you want to do.
 
 - **[Getting started](getting-started.md)** — download options, launcher flags,
   first-run onboarding, local data, uninstall.
-- **[Linux](linux.md)** — AppImage, .deb, Arch PKGBUILD, dependencies, source
-  build, Flatpak status.
+- **[Linux](linux.md)** — AppImage, .deb, Flatpak, Arch PKGBUILD, dependencies,
+  source build.
 - **[Desktop updates](desktop-updates.md)** — signed Windows updater, Settings
   controls, signing keys, and the release checklist.
 - **[User guide](user-guide.md)** — mailboxes, search, message viewer, compose,

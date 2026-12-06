@@ -1,3 +1,71 @@
+[200 OK] Closed the concrete engineering issues #13, #15, #16, #18 and #44:
+
+CI and formatting (#13): `Rust` now runs `cargo fmt --all -- --check` and
+`cargo test --locked -p tauri-app --lib` on Windows, and checks
+`main.js`, `services/tauri.js`, `services/account.js` and `web/app.js` with
+`node --check`. The whole Rust tree was reformatted so the check starts clean,
+and the two test-compilation fixes from the OAuth branch (missing
+`imap::Authenticator` import, unused `remote_error` binding) were applied.
+
+Content Security Policy (#15): the desktop build now sends a strict CSP from
+`tauri.conf.json`, mirrored by a meta tag in `index.html` for the browser
+preview. Scripts are limited to the app origin, framing and objects are
+blocked, and the only network origins are the app, the Tauri IPC bridge and
+user-configured HTTP/HTTPS servers. A `securitypolicyviolation` listener records
+`csp.violation` events in local diagnostics.
+
+Flatpak (#16): added the offline manifest
+`packaging/flatpak/com.elyra.desktop.yml`, a metainfo file, packaging notes and
+a Linux release step that builds `Elyra-latest-x64.flatpak` from the same `.deb`
+binary and publishes it with a SHA-256 checksum. The Flatpak steps are additive
+and do not fail the release: if `flatpak-builder` or the runtime download breaks,
+the AppImage and `.deb` assets still ship. Sandbox permissions are limited to
+network, Wayland/X11, GPU, the secret service and Downloads; the SQLite mailbox
+lives in the already-persisted app data directory. Documented in both Linux
+guides.
+
+Release signing (#18): the Windows release workflow now validates `latest.json`
+before publishing — manifest version, absolute HTTPS asset URLs, non-empty
+signatures for every platform entry, and the presence of the embedded
+`UPDATE_PUBLIC_KEY`. Documentation covers the new validation alongside the
+existing key-rotation and missing-secret behaviour. Publishing a signed feed
+still requires the repository owner to configure `TAURI_SIGNING_PRIVATE_KEY`
+(and optionally its password) as a secret; without it the release stays unsigned
+and no `latest.json` is attached.
+
+Desktop UX and local network (#44): added
+`infrastructure/deployment/local-link.sh`, which detects the server LAN IP and
+prints the website, API base and health URLs (with `--ip`, `--port`, `--json`
+and a warning when `WEB_BIND=127.0.0.1` prevents remote access). Message rows
+now distinguish sent, draft and received mail with a direction chip and styling,
+and new IMAP imports can raise a desktop notification when the setting is
+enabled. Both deployment guides document the helper.
+
+Files changed: `.github/workflows/rust.yml`,
+`.github/workflows/release.yml`, `.github/workflows/linux-release.yml`,
+`apps/desktop/src-tauri/tauri.conf.json`, `apps/desktop/src/index.html`,
+`apps/desktop/src/main.js`, `apps/desktop/src/styles.css`,
+`apps/desktop/services/sendemail.rs`, `apps/desktop/src-tauri/src/*.rs`
+(rustfmt plus the OAuth/provider test fixes), `apps/launcher/src/main.rs`,
+`packages/crypto/src/lib.rs`, `server/src/mailer.rs`,
+`server/tests/database_integration.rs`, new
+`infrastructure/deployment/local-link.sh`, new
+`packaging/flatpak/com.elyra.desktop.yml`, new
+`packaging/flatpak/com.elyra.desktop.metainfo.xml`, new
+`packaging/flatpak/README.md`, `.gitignore`, `README.md`, `README.ua.md`,
+`task.md`, `web/index.html`, `docs/en/linux.md`, `docs/ua/linux.md`,
+`docs/en/security.md`, `docs/ua/security.md`,
+`docs/en/desktop-updates.md`, `docs/ua/desktop-updates.md`,
+`docs/en/deploy/SERVER.md`, `docs/ua/deploy/SERVER.md`,
+`docs/en/README.md`, `docs/ua/README.md`, `docs/en/development.md`,
+`docs/ua/development.md`, `changes.md`.
+
+Validation: [OK] `node --check` passes for all four frontend entries;
+[OK] `python infrastructure/ci/check_docs.py` passes for 47 pages;
+[OK] workflow and Flatpak YAML parse; [OK] `bash -n` accepts
+`local-link.sh`; Rust formatting was applied locally and the Rust test/format
+checks are enforced by the Windows and Linux CI jobs.
+
 [200 OK] Added a bilingual documentation link and anchor audit:
 
 Added `infrastructure/ci/check_docs.py`, a dependency-free Python 3 checker for

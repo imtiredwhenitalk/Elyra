@@ -19,8 +19,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - name: Cache Rust
         uses: swatinem/rust-cache@v2
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
       - name: Test elyra-crypto security suite
         run: cargo test --locked -p elyra-crypto --verbose
       - name: Test server and launcher
@@ -45,6 +49,18 @@ jobs:
 
       - name: Cache Rust
         uses: swatinem/rust-cache@v2
+
+      - name: Test desktop Rust library
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked -p tauri-app --lib
+
+      - name: Check frontend JavaScript syntax
+        working-directory: apps/desktop
+        run: |
+          node --check src/main.js
+          node --check src/services/tauri.js
+          node --check src/services/account.js
+          node --check ../../web/app.js
 
       - name: Install and build desktop app
         working-directory: apps/desktop

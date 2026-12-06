@@ -186,6 +186,26 @@ For release installers, set the GitHub repository variable
 `ELYRA_DEFAULT_API_URL=https://mail.example.com/api`. The release workflow bakes
 it into the desktop build, so new users only need to register.
 
+### Local network without a domain
+
+Other devices on the same LAN can use the server by IP address. Print the exact
+URLs with the read-only helper:
+
+```sh
+./infrastructure/deployment/local-link.sh
+```
+
+It reads `WEB_PORT`/`WEB_BIND` from `.env.prod` and the detected addresses from
+`.deploy/host.env`, then prints the website, API base and health URLs. Use
+`--ip <ipv4>` when the host has several interfaces and `--json` in scripts. The
+value for **Settings → Elyra Cloud → Server URL** is the printed API base, for
+example `http://192.168.1.20:8080/api`. With the default TLS profile the helper
+prints the HTTPS domain instead.
+
+If `WEB_BIND=127.0.0.1`, only the host itself can connect; the helper warns
+about this. For plain HTTP on a trusted LAN set `WEB_BIND=0.0.0.0`, or keep
+`127.0.0.1` and enable TLS with Caddy.
+
 ## 8. Automatic deployment from GitHub Actions
 
 The `Deploy server` workflow runs on every push to `main` that touches

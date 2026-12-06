@@ -653,7 +653,7 @@ pub fn oauth_revoke(app: AppHandle, account_id: i64) -> Result<OAuthSessionView,
         &format!("OAuth access removed for {email}"),
     );
     let mut view = session_view(&app, account_id, &provider, email, None);
-    if let Some(error) = remote_error {
+    if remote_error.is_some() {
         view.needs_attention = true;
     }
     Ok(view)

@@ -696,10 +696,28 @@ fn seed_if_empty(database: &Connection) -> Result<(), String> {
         )?;
         if demo.9 {
             if index % 2 == 0 {
-                insert_attachment(database, email_id, "message-notes.pdf", "application/pdf", 248_320)?;
+                insert_attachment(
+                    database,
+                    email_id,
+                    "message-notes.pdf",
+                    "application/pdf",
+                    248_320,
+                )?;
             } else {
-                insert_attachment(database, email_id, "planning-brief.pdf", "application/pdf", 512_000)?;
-                insert_attachment(database, email_id, "brand-board.png", "image/png", 1_842_000)?;
+                insert_attachment(
+                    database,
+                    email_id,
+                    "planning-brief.pdf",
+                    "application/pdf",
+                    512_000,
+                )?;
+                insert_attachment(
+                    database,
+                    email_id,
+                    "brand-board.png",
+                    "image/png",
+                    1_842_000,
+                )?;
             }
         }
         if demo.4.eq_ignore_ascii_case("Spam") {
@@ -768,9 +786,8 @@ fn build_filters(filter: &str, quick_filter: &str, query: &str) -> (String, Vec<
         ),
         "starred" => conditions
             .push("e.is_starred = 1 AND lower(f.name) NOT IN ('trash', 'spam')".to_string()),
-        "important" => conditions.push(
-            "e.is_important = 1 AND lower(f.name) NOT IN ('trash', 'spam')".to_string(),
-        ),
+        "important" => conditions
+            .push("e.is_important = 1 AND lower(f.name) NOT IN ('trash', 'spam')".to_string()),
         "all" | "" => {}
         "snoozed" => conditions.push("lower(f.name) = 'snoozed'".to_string()),
         other => {
@@ -1301,7 +1318,10 @@ pub fn save_draft(
                 folder_id, is_read, is_starred, received_at, tag, recipient, updated_at, size_bytes)
              VALUES (NULL, ?1, 'Alex Smith', ?2, ?3, ?4, ?5, 1, 0, ?6, 'Draft', ?7, ?6, ?8)",
             params![
-                format!("draft-{}", Utc::now().timestamp_nanos_opt().unwrap_or_default()),
+                format!(
+                    "draft-{}",
+                    Utc::now().timestamp_nanos_opt().unwrap_or_default()
+                ),
                 subject,
                 body,
                 preview_of(&body),
@@ -1329,7 +1349,11 @@ pub fn delete_draft(app: AppHandle, id: i64) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn search_suggestions(app: AppHandle, query: String, limit: Option<i64>) -> Result<Vec<String>, String> {
+pub fn search_suggestions(
+    app: AppHandle,
+    query: String,
+    limit: Option<i64>,
+) -> Result<Vec<String>, String> {
     let database = storage::connection(&app)?;
     let limit = limit.unwrap_or(6).clamp(1, 20);
     let pattern = format!("%{}%", query.trim());
@@ -1419,7 +1443,10 @@ pub(crate) fn record_sent_email(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, 0, ?8, 'Sent', ?9, ?8, ?10)",
             params![
                 account.unwrap_or_else(|| account_id(&database)),
-                format!("sent-{}", Utc::now().timestamp_nanos_opt().unwrap_or_default()),
+                format!(
+                    "sent-{}",
+                    Utc::now().timestamp_nanos_opt().unwrap_or_default()
+                ),
                 sender,
                 subject,
                 body,

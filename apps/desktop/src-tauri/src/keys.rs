@@ -130,7 +130,10 @@ pub(crate) fn initialize(app: &AppHandle) -> Result<(), String> {
             )
             .map_err(|error| error.to_string())?;
     }
-    if !column_names.iter().any(|name| name == "encryption_public_key") {
+    if !column_names
+        .iter()
+        .any(|name| name == "encryption_public_key")
+    {
         database
             .execute(
                 "ALTER TABLE crypto_contacts ADD COLUMN encryption_public_key TEXT",
@@ -138,7 +141,10 @@ pub(crate) fn initialize(app: &AppHandle) -> Result<(), String> {
             )
             .map_err(|error| error.to_string())?;
     }
-    if !column_names.iter().any(|name| name == "encryption_fingerprint") {
+    if !column_names
+        .iter()
+        .any(|name| name == "encryption_fingerprint")
+    {
         database
             .execute(
                 "ALTER TABLE crypto_contacts ADD COLUMN encryption_fingerprint TEXT",

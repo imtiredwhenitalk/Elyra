@@ -177,7 +177,7 @@ Release automation lives in `.github/workflows`: `rust.yml` checks both platform
 | Page | Covers |
 | :--- | :--- |
 | [Getting started](docs/en/getting-started.md) | Install, launcher flags, onboarding, local data, uninstall |
-| [Linux](docs/en/linux.md) | AppImage, .deb, Arch PKGBUILD, dependencies, Flatpak status |
+| [Linux](docs/en/linux.md) | AppImage, .deb, Flatpak, Arch PKGBUILD, dependencies |
 | [Desktop updates](docs/en/desktop-updates.md) | Signed Windows updates, Settings controls, signing keys, release checklist |
 | [User guide](docs/en/user-guide.md) | Mailboxes, reading, composing, mail accounts, settings |
 | [Provider OAuth](docs/en/oauth.md) | Gmail/Outlook Authorization Code + PKCE, keychain tokens, IMAP XOAUTH2 limits |
@@ -207,7 +207,7 @@ Version **0.5.0** is the current release line. Phase 1 (Shield, threat intellige
 
 In 0.5.0, errors are logged locally after redaction, advanced filters run entirely in SQLite, failed sends wait in a durable outbox, and destructive actions use keyboard-accessible confirmations. No diagnostic data is uploaded automatically.
 
-Gmail/Outlook OAuth with PKCE is available for desktop IMAP sync. Next up: SMTP XOAUTH2 for those accounts, scheduled background sync, WebSocket live updates, and mailbox encryption at rest. Flatpak packaging was investigated and documented, but is not shipped in 0.5.0.
+Gmail/Outlook OAuth with PKCE is available for desktop IMAP sync. Next up: SMTP XOAUTH2 for those accounts, scheduled background sync, WebSocket live updates, and mailbox encryption at rest. Flatpak packaging ships from the Linux release workflow as a checksummed bundle alongside the AppImage and `.deb`.
 
 Track work in [`task.md`](task.md), [`changes.md`](changes.md), and the local [`issues/`](issues/README.md) files; GitHub issue templates are in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
 

@@ -69,7 +69,7 @@
 * **Linux Package Distribution** - AppImage and .deb release workflow, Arch PKGBUILD, desktop entry/icon, stable asset names with SHA-256 checksums, and Linux install docs [200 OK]
 * **Automated server testing & production verification** - pure unit tests plus database-backed API/schema integration tests for auth, sync, notifications, SMTP fail-closed behavior and PostgreSQL constraints; `docs/deploy/VERIFY.md` production checklist and safe restore procedure [200 OK]
 * **Automatic Application Updates for Windows** - signed update manifest, cryptographic verification, in-app check/download/install with progress, user notification preferences, safe failure behavior, and documented key/release procedure [200 OK]
-* **Flatpak Packaging** - investigated and documented; not shipped in 0.5.0 [NEXT]
+* **Flatpak Packaging** - offline manifest from the release `.deb`, GNOME 46 runtime, checksummed bundle in the Linux release, install/permissions/keychain docs [200 OK]
 
 ### Phase 4 (GitHub issue #5)
 

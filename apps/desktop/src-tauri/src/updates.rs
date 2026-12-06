@@ -76,8 +76,7 @@ impl Drop for BusyGuard {
 }
 
 fn now() -> String {
-    chrono::Utc::now()
-        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
 fn current_version(app: &AppHandle) -> String {
@@ -111,12 +110,7 @@ fn bool_setting(raw: Option<String>, default: bool) -> bool {
     raw.map(|value| value == "true").unwrap_or(default)
 }
 
-fn status(
-    value: &str,
-    available: bool,
-    app: &AppHandle,
-    message: Option<String>,
-) -> UpdateStatus {
+fn status(value: &str, available: bool, app: &AppHandle, message: Option<String>) -> UpdateStatus {
     UpdateStatus {
         status: value.to_string(),
         available,

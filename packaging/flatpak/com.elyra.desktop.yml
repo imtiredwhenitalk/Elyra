@@ -1,0 +1,66 @@
+# Flatpak manifest for the Elyra desktop app.
+#
+# The bundle is assembled from the Debian package produced by the same release
+# run (see .github/workflows/linux-release.yml). Extracting the already-built
+# binary keeps the Flatpak build offline and deterministic: no npm/Cargo
+# network access is needed inside flatpak-builder, and the Flatpak always ships
+# exactly the same executable as the .deb and AppImage assets.
+#
+# Build locally after producing Elyra-latest-x64.deb:
+#   cp ../../../Elyra-latest-x64.deb .
+#   flatpak-builder --user --install --force-clean build-dir com.elyra.desktop.yml
+#
+# Publish a single-file bundle:
+#   flatpak-builder --repo=repo --force-clean build-dir com.elyra.desktop.yml
+#   flatpak build-bundle repo Elyra-latest-x64.flatpak com.elyra.desktop
+app-id: com.elyra.desktop
+runtime: org.gnome.Platform
+runtime-version: "46"
+sdk: org.gnome.Sdk
+command: elyra
+
+# Minimum sandbox permissions: outbound IMAP/SMTP/HTTPS, a Wayland or X11
+# surface, GPU access for WebKitGTK, and the freedesktop secret service for
+# keychain-backed credentials. Local mail lives in the app's own XDG data
+# directory, which Flatpak persists automatically.
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.freedesktop.secrets
+  - --filesystem=xdg-download
+
+modules:
+  - name: elyra
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/bin
+      - ar x Elyra-latest-x64.deb
+      - mkdir -p /tmp/elyra-deb
+      - tar -xf data.tar.* -C /tmp/elyra-deb
+      - cp -a /tmp/elyra-deb/usr/. /app/
+      - |
+        set -eu
+        bin="$(find /app/bin -maxdepth 1 -type f | head -n 1)"
+        if [ -z "$bin" ]; then
+          echo "The Debian package did not contain an application binary." >&2
+          exit 1
+        fi
+        ln -sf "$bin" /app/bin/elyra
+      - |
+        set -eu
+        # Flatpak exports the launcher whose filename matches the app id, and
+        # Exec must resolve to the /app/bin wrapper inside the sandbox.
+        for desktop in /app/share/applications/*.desktop; do
+          [ -e "$desktop" ] || continue
+          sed -i 's|^Exec=.*|Exec=elyra %U|' "$desktop"
+          mv "$desktop" /app/share/applications/com.elyra.desktop.desktop
+        done
+      - install -Dm644 com.elyra.desktop.metainfo.xml /app/share/metainfo/com.elyra.desktop.metainfo.xml
+    sources:
+      - type: file
+        path: Elyra-latest-x64.deb
+      - type: file
+        path: com.elyra.desktop.metainfo.xml

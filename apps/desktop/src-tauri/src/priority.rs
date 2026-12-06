@@ -126,7 +126,10 @@ pub(crate) fn suggestion_for(
     let important_tag = tag == "important" || tag == "security";
     if important_tag
         || contains_any(&subject, HIGH_SIGNALS)
-        || contains_any(&body, &["by tomorrow", "needs your approval", "please review"])
+        || contains_any(
+            &body,
+            &["by tomorrow", "needs your approval", "please review"],
+        )
     {
         return (
             "high".to_string(),
@@ -184,7 +187,11 @@ pub(crate) fn apply_auto_priority(
                 email_id,
                 priority,
                 reason,
-                if suggest_importance && important { 1 } else { 0 }
+                if suggest_importance && important {
+                    1
+                } else {
+                    0
+                }
             ],
         )
         .map_err(|error| error.to_string())?;
@@ -237,8 +244,12 @@ mod tests {
 
     #[test]
     fn detects_urgent_subjects() {
-        let (priority, important, _) =
-            suggestion_for("Maya Chen", "Urgent: sign the contract today", "", "Personal");
+        let (priority, important, _) = suggestion_for(
+            "Maya Chen",
+            "Urgent: sign the contract today",
+            "",
+            "Personal",
+        );
         assert_eq!(priority, "urgent");
         assert!(important);
     }
@@ -257,8 +268,12 @@ mod tests {
 
     #[test]
     fn leaves_ordinary_mail_normal() {
-        let (priority, important, _) =
-            suggestion_for("Noah Williams", "Coffee next week?", "No agenda.", "Personal");
+        let (priority, important, _) = suggestion_for(
+            "Noah Williams",
+            "Coffee next week?",
+            "No agenda.",
+            "Personal",
+        );
         assert_eq!(priority, "normal");
         assert!(!important);
     }

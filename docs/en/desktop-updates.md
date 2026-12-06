@@ -106,7 +106,11 @@ add `dangerousInsecureTransportProtocol`, `dangerousAcceptInvalidCerts` or
 
 4. The **Release Windows** workflow builds the installers, signs them, writes
    SHA-256 checksums, generates `latest.json`, and publishes all `dist/Elyra-*`
-   assets on the GitHub release.
+   assets on the GitHub release. Before publishing, it validates that the
+   manifest version matches, every platform entry has an absolute HTTPS URL and
+   a non-empty signature, and `UPDATE_PUBLIC_KEY` in `updates.rs` is present. A
+   missing signature or public key fails the release instead of shipping an
+   update that installed apps cannot verify.
 
 5. Confirm that the release contains `Elyra-latest-x64.msi`,
    `Elyra-latest-x64-setup.exe`, both `.sig` files, their `.sha256` files and

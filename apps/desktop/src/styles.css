@@ -953,6 +953,53 @@ input[type="checkbox"] {
   font-weight: 750;
 }
 
+.message-row.sent-mail {
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
+}
+
+.message-row.sent-mail .sender-avatar {
+  opacity: 0.82;
+}
+
+.message-row.draft-mail {
+  background: color-mix(in srgb, var(--warning, gold) 4%, transparent);
+}
+
+.direction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.direction-chip .icon {
+  width: 10px;
+  height: 10px;
+}
+
+.direction-chip.sent {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.direction-chip.draft {
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px dashed var(--border);
+}
+
+.direction-chip.received {
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
 .select-box {
   display: grid;
   place-items: center;

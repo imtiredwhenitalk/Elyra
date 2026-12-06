@@ -5,10 +5,8 @@ use aes_gcm::{
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use hpke::{
-    aead::AesGcm256,
-    kdf::HkdfSha256,
-    kem::X25519HkdfSha256,
-    Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable,
+    aead::AesGcm256, kdf::HkdfSha256, kem::X25519HkdfSha256, Deserializable, Kem as KemTrait,
+    OpModeR, OpModeS, Serializable,
 };
 use rand::{rngs::OsRng, RngCore};
 use serde::{Deserialize, Serialize};
@@ -210,12 +208,14 @@ impl MessageEnvelope {
     }
 
     pub fn canonical_aad(&self) -> Result<Vec<u8>, CryptoError> {
-        let metadata = (&self.version,
+        let metadata = (
+            &self.version,
             &self.sender_identity_key_id,
             &self.recipient_key_ids,
             &self.recipient_ciphertexts,
             &self.payload_id,
-            &self.encrypted_payload_nonce);
+            &self.encrypted_payload_nonce,
+        );
         serde_json::to_vec(&metadata).map_err(|_| CryptoError::EnvelopeEncoding)
     }
 }
@@ -247,15 +247,14 @@ pub fn seal_payload_key_to_recipient(
     }
     let public_key = <HpkeKem as KemTrait>::PublicKey::from_bytes(&public_bytes)
         .map_err(|_| CryptoError::InvalidKey)?;
-    let (encapsulated_key, ciphertext) =
-        hpke::single_shot_seal::<HpkeAead, HpkeKdf, HpkeKem>(
-            &OpModeS::Base,
-            &public_key,
-            ENVELOPE_INFO,
-            payload_key,
-            b"Elyra recipient envelope v1",
-        )
-        .map_err(|_| CryptoError::HpkeFailed)?;
+    let (encapsulated_key, ciphertext) = hpke::single_shot_seal::<HpkeAead, HpkeKdf, HpkeKem>(
+        &OpModeS::Base,
+        &public_key,
+        ENVELOPE_INFO,
+        payload_key,
+        b"Elyra recipient envelope v1",
+    )
+    .map_err(|_| CryptoError::HpkeFailed)?;
     let encapsulated_key = encapsulated_key.to_bytes();
     Ok(RecipientEnvelope {
         recipient_key_id: recipient_key_id.to_string(),
@@ -279,9 +278,8 @@ pub fn open_payload_key_for_recipient(
     let encapsulated_bytes = BASE64
         .decode(&recipient.encapsulated_key)
         .map_err(|_| CryptoError::InvalidEncoding)?;
-    let encapsulated_key =
-        <HpkeKem as KemTrait>::EncappedKey::from_bytes(&encapsulated_bytes)
-            .map_err(|_| CryptoError::InvalidEncoding)?;
+    let encapsulated_key = <HpkeKem as KemTrait>::EncappedKey::from_bytes(&encapsulated_bytes)
+        .map_err(|_| CryptoError::InvalidEncoding)?;
     let ciphertext = BASE64
         .decode(&recipient.ciphertext)
         .map_err(|_| CryptoError::InvalidEncoding)?;
@@ -407,8 +405,7 @@ pub fn open_message_envelope(
         .iter()
         .find(|item| item.recipient_key_id == recipient_key_id)
         .ok_or(CryptoError::InvalidKey)?;
-    let payload_key_bytes =
-        open_payload_key_for_recipient(recipient_private_key, recipient)?;
+    let payload_key_bytes = open_payload_key_for_recipient(recipient_private_key, recipient)?;
     let payload_key = EncryptionKey::from_base64(&BASE64.encode(payload_key_bytes))?;
     let nonce_bytes = BASE64
         .decode(&envelope.encrypted_payload_nonce)
@@ -607,17 +604,12 @@ mod tests {
         let recipient_private = recipient.private_key_base64();
         let recipient_public = recipient.public_key_base64();
         let payload_key = [4_u8; KEY_SIZE];
-        let recipient_envelope = seal_payload_key_to_recipient(
-            "recipient-key-1",
-            &recipient_public,
-            &payload_key,
-        )
-        .expect("recipient sealing");
-        let opened = open_payload_key_for_recipient(
-            recipient_private.as_str(),
-            &recipient_envelope,
-        )
-        .expect("recipient opening");
+        let recipient_envelope =
+            seal_payload_key_to_recipient("recipient-key-1", &recipient_public, &payload_key)
+                .expect("recipient sealing");
+        let opened =
+            open_payload_key_for_recipient(recipient_private.as_str(), &recipient_envelope)
+                .expect("recipient opening");
         assert_eq!(opened, payload_key);
 
         let signing_key = SigningKey::generate(&mut OsRng);
