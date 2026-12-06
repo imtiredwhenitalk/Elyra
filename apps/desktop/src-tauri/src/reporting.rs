@@ -331,7 +331,12 @@ mod tests {
 
     #[test]
     fn redaction_limits_length() {
-        let redacted = redact(&"x".repeat(2000));
+        // Use prose rather than a single long alphanumeric run: the token
+        // heuristics deliberately collapse opaque blobs into "[redacted]", so
+        // only ordinary text exercises the length cap.
+        let message = "The sync worker retried the request. ".repeat(60);
+        assert!(message.chars().count() > MAX_MESSAGE_CHARS);
+        let redacted = redact(&message);
         assert_eq!(redacted.chars().count(), MAX_MESSAGE_CHARS);
     }
 }
