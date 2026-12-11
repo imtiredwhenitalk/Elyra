@@ -362,4 +362,3 @@ pub async fn download_and_install_update(app: AppHandle) -> Result<serde_json::V
         "restartRecommended": cfg!(windows),
     }))
 }
-
