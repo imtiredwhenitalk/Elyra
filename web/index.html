@@ -10,6 +10,11 @@
     <meta property="og:type" content="website" />
     <title>Elyra — Private email, built on Rust</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta property="og:image" content="https://raw.githubusercontent.com/imtiredwhenitalk/Elyra/main/Elyra.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Elyra — Private email, built on Rust" />
+    <meta name="twitter:description" content="A calm desktop inbox with a Rust mailbox engine, local SQLite storage, verified installers and signed in-app updates." />
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/imtiredwhenitalk/Elyra/main/Elyra.png" />
     <link rel="stylesheet" href="./styles.css" />
     <script>document.documentElement.classList.add("js");</script>
     <script src="./app.js" defer></script>
@@ -77,7 +82,7 @@
             <div class="preview-body">
               <aside class="preview-sidebar">
                 <span class="preview-brand">e <b>Elyra</b></span>
-                <span class="preview-compose">＋ Compose</span>
+                <span class="preview-compose">+ Compose</span>
                 <span class="preview-nav active"><i></i>Inbox <b>4</b></span>
                 <span class="preview-nav"><i></i>Starred</span>
                 <span class="preview-nav"><i></i>Snoozed</span>
@@ -92,7 +97,7 @@
                   <span><small>Local-first email</small><b>Good to see you, Alex</b></span>
                   <span class="preview-avatar">AS</span>
                 </div>
-                <div class="preview-search">⌕ &nbsp;Search people, subjects and messages</div>
+                <div class="preview-search"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;vertical-align:-2px;display:inline-block"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>&nbsp;Search people, subjects and messages</div>
                 <div class="preview-heading"><b>Inbox</b><span>18 messages · just now</span></div>
                 <div class="preview-row unread">
                   <span class="preview-check"></span>
@@ -121,13 +126,13 @@
               </div>
               <aside class="preview-detail">
                 <span class="preview-badge">◆ Rust core online</span>
-                <div class="preview-privacy"><b>Privacy first</b><small>Messages stay in a local SQLite database.</small></div>
+                <span class="preview-badge">● Rust core online</span>
                 <span class="preview-label">At a glance</span>
                 <div class="preview-stats"><span><b>18</b><small>Messages</small></span><span><b>4</b><small>Unread</small></span><span><b>7</b><small>Starred</small></span><span><b>3</b><small>Files</small></span></div>
                 <span class="preview-label">Connected accounts</span>
                 <span class="preview-account"><i class="gmail">G</i><b>Personal</b><em>●</em></span>
-                <span class="preview-account"><i class="proton">P</i><b>Private</b><em>●</em></span>
-              </aside>
+                <span class="preview-account"><i class="gmail">G</i><b>Personal</b><em>✓</em></span>
+                <span class="preview-account"><i class="proton">P</i><b>Private</b><em>✓</em></span>
             </div>
           </div>
         </div>
@@ -311,13 +316,13 @@
             installers and checksums without a <code>latest.json</code> feed.
           </p>
           <a class="release-link" href="https://github.com/imtiredwhenitalk/Elyra/releases" target="_blank" rel="noreferrer">
-            Browse all releases <span>↗</span>
+            Browse all releases <span aria-hidden="true">→</span>
           </a>
           <a class="release-link" href="https://github.com/imtiredwhenitalk/Elyra/releases/latest/download/Elyra-latest-x64.msi.sha256" target="_blank" rel="noreferrer">
-            Verify with SHA-256 <span>↗</span>
+            Verify with SHA-256 <span aria-hidden="true">→</span>
           </a>
           <a class="release-link" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/desktop-updates.md" target="_blank" rel="noreferrer">
-            How updates work <span>↗</span>
+            How updates work <span aria-hidden="true">→</span>
           </a>
         </div>
 
@@ -358,13 +363,13 @@
             Linux uses the checksummed assets below.
           </p>
           <a class="release-link" href="https://github.com/imtiredwhenitalk/Elyra/releases" target="_blank" rel="noreferrer">
-            Browse all releases <span>↗</span>
+            Browse all releases <span aria-hidden="true">→</span>
           </a>
           <a class="release-link" href="https://github.com/imtiredwhenitalk/Elyra/releases/latest/download/Elyra-latest-x64.AppImage.sha256" target="_blank" rel="noreferrer">
-            Verify AppImage <span>↗</span>
+            Verify AppImage <span aria-hidden="true">→</span>
           </a>
           <a class="release-link" href="https://github.com/imtiredwhenitalk/Elyra/releases/latest/download/Elyra-latest-x64.deb.sha256" target="_blank" rel="noreferrer">
-            Verify .deb <span>↗</span>
+            Verify .deb <span aria-hidden="true">→</span>
           </a>
         </div>
       </section>
@@ -498,7 +503,7 @@
           </details>
           <details>
             <summary>Windows showed a SmartScreen warning. Is that expected?</summary>
-            <p>The release builds are not code-signed yet, so Windows may ask you to confirm the publisher. Choose “More info” → “Run anyway” only if you downloaded the file from this repository’s Releases page. You can also compare the published SHA-256 checksum before installing.</p>
+            <p>The release builds are not code-signed yet, so Windows may ask you to confirm the publisher. Choose “More info” → “Run anyway” only if you downloaded the file from this repository's Releases page. You can also compare the published SHA-256 checksum before installing.</p>
           </details>
           <details>
             <summary>Can I uninstall cleanly?</summary>
