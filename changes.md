@@ -1,3 +1,10 @@
+﻿[200 OK] Створено GitHub issues з готових локальних файлів issues/open/ та виправлено візуальні артефакти на сайті:
+
+- GitHub: створено issue #56 “SMTP XOAUTH2 for OAuth-connected accounts” (з issues/open/003-oauth-smtp-xoauth2.md), #57 “Authenticated WebSocket live updates” (з issues/open/004-websocket-live-updates.md), #58 “Migrate off the IMAP alpha dependency” (з issues/open/008-imap-stable-migration.md).
+- web/index.html: виправлено пошкоджені символи кодування (ем-даш/крапка/стрілки/“→”/копірайт/статуси в превʼю), через які текст і UI-значки відображалися як “�?”/“”; додано og:image та Twitter meta з превʼю Elyra.png.
+- Elyra.png: додано зображення для соціального превʼю сайту (використовується в meta-тегах).
+
+Файли: web/index.html, Elyra.png, changes.md
 [200 OK] Closed the concrete engineering issues #13, #15, #16, #18 and #44:
 
 CI and formatting (#13): `Rust` now runs `cargo fmt --all -- --check` and
@@ -863,3 +870,4 @@ Validation: [OK] `git diff --check`; [OK] Compose YAML parses; [OK] local Markdo
 links resolve; [OK] Linux packaging doc additions included. [OK] Rust tests are
 intended for CI: no local toolchain is available, so `cargo test -p elyra-server`
 was not executed here.
+
