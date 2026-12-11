@@ -189,7 +189,7 @@ async fn perform_check(app: &AppHandle) -> UpdateStatus {
             "upToDate",
             false,
             app,
-            Some("You are running the latest available version.".to_string()),
+            Some("Elyra is up to date.".to_string()),
         ),
         Err(error) => status(
             "error",
