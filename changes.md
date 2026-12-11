@@ -1,4 +1,12 @@
-﻿[200 OK] Створено GitHub issues з готових локальних файлів issues/open/ та виправлено візуальні артефакти на сайті:
+﻿[200 OK] Поліпшено автооновлення десктопа та автоматизацію Dependabot PR:
+
+- Updater UX: у pps/desktop/src-tauri/src/updates.rs та pps/desktop/src/main.js статус/повідомлення для актуальної версії тепер показує "Elyra is up to date" (замість загального "latest version"); виправлено пошкоджені символи в UI оновлення.
+- Десктоп: додано періодичну фонову перевірку оновлень кожні 6 годин під час роботи застосунку (лише коли увімкнено auto-check) і пункт "Check for updates" у command palette.
+- GitHub automation: додано .github/workflows/dependabot-automerge.yml (для PR від dependabot[bot] вмикає gh pr merge --auto --squash після required checks). Оновлено .github/dependabot.yml (labels для Dependabot PR). Через GitHub API увімкнено llow_auto_merge=true та llow_update_branch=true у репозиторії.
+- PR: https://github.com/imtiredwhenitalk/Elyra/pull/61 (auto-merge увімкнено після checks).
+
+Файли: .github/dependabot.yml, .github/workflows/dependabot-automerge.yml, apps/desktop/src/main.js, apps/desktop/src-tauri/src/updates.rs, apps/desktop/src/index.html, changes.md
+[200 OK] Створено GitHub issues з готових локальних файлів issues/open/ та виправлено візуальні артефакти на сайті:
 
 - GitHub: створено issue #56 “SMTP XOAUTH2 for OAuth-connected accounts” (з issues/open/003-oauth-smtp-xoauth2.md), #57 “Authenticated WebSocket live updates” (з issues/open/004-websocket-live-updates.md), #58 “Migrate off the IMAP alpha dependency” (з issues/open/008-imap-stable-migration.md).
 - web/index.html: виправлено пошкоджені символи кодування (ем-даш/крапка/стрілки/“→”/копірайт/статуси в превʼю), через які текст і UI-значки відображалися як “�?”/“”; додано og:image та Twitter meta з превʼю Elyra.png.
@@ -870,4 +878,5 @@ Validation: [OK] `git diff --check`; [OK] Compose YAML parses; [OK] local Markdo
 links resolve; [OK] Linux packaging doc additions included. [OK] Rust tests are
 intended for CI: no local toolchain is available, so `cargo test -p elyra-server`
 was not executed here.
+
 
