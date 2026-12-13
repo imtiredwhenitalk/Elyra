@@ -278,6 +278,8 @@ future milestone.
   notification returns `404`.
 - `GET /v1/users/me` returns only the caller's record.
 - Sync cursors are keyed by user id.
+- Crash reports are scoped to `user_id`; listing and deleting another user's
+  report is impossible.
 
 ### Input validation
 
@@ -290,6 +292,16 @@ future milestone.
 | Notification body | Non-empty, max 4000 characters |
 | Mail subject | Non-empty, max 200 characters |
 | Mail body | Non-empty, max 100 000 characters |
+| Crash report identifiers | Non-empty, max 128 characters each |
+| Crash report events | Max 200 |
+| Crash report payload | Max 64 KiB after redaction |
+| Crash report rate | Max 10 per user per hour |
+
+Crash report strings are redacted on the client and again on the server. Values
+under sensitive keys such as `token`, `password`, `secret`, `authorization` and
+`api_key` are replaced before storage. Uploads are disabled by default, require
+a signed-in session, and always require an explicit confirmation dialog showing
+the exact payload.
 
 Database errors are logged server-side and returned as a generic
 `internal_error`.
@@ -328,6 +340,9 @@ The production stack follows these defaults:
 | Plaintext mail protocol downgrade | TLS/STARTTLS only |
 | SQL injection in mailbox queries | Parameterized SQL |
 | Cross-user notification access | Recipient scoping on read and update |
+| Receiving another user's live events | Events are filtered by the token subject |
+| Token leaking through a WebSocket URL | The desktop uses the `Authorization` header, not the query fallback |
+| Sensitive data in crash reports | Client and server redaction, opt-in upload, size and rate limits |
 | Password database leak | Argon2id hashes, not plaintext |
 | Missing server secrets | Startup and Compose fail closed |
 | UI faking a healthy security state | Security status comes from Rust; errors are shown |

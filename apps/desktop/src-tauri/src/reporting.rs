@@ -1,9 +1,9 @@
 //! Privacy-preserving diagnostics for the desktop build.
 //!
 //! Events are stored locally in SQLite, are redacted before they are written,
-//! and are only shared when the user exports a report. The optional crash
-//! reporting preference is recorded here, but Elyra never uploads telemetry on
-//! its own: there is no collection endpoint configured in this release.
+//! and are only shared when the user exports or explicitly uploads a report.
+//! The optional crash reporting preference gates uploads; Elyra never uploads
+//! telemetry on its own.
 
 use chrono::Utc;
 use regex::Regex;
@@ -141,7 +141,33 @@ pub(crate) fn initialize(app: &AppHandle) -> Result<(), String> {
                  ('crash_reporting_enabled', 'false');",
         )
         .map_err(|error| error.to_string())?;
+    database
+        .execute(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES ('crash_report_device_id', ?1)",
+            params![new_device_id()],
+        )
+        .map_err(|error| error.to_string())?;
     prune(&database)
+}
+
+fn new_device_id() -> String {
+    format!("{:032x}", rand::random::<u128>())
+}
+
+pub(crate) fn device_id(app: &AppHandle) -> Result<String, String> {
+    let database = storage::connection(app)?;
+    database
+        .query_row(
+            "SELECT value FROM settings WHERE key = 'crash_report_device_id'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .map_err(|error| error.to_string())
+}
+
+pub(crate) fn crash_reporting_enabled(app: &AppHandle) -> Result<bool, String> {
+    let database = storage::connection(app)?;
+    Ok(setting_enabled(&database, "crash_reporting_enabled", false))
 }
 
 pub(crate) fn record(
@@ -216,18 +242,17 @@ pub fn list_diagnostic_events(
         .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
-pub fn export_diagnostic_report(app: AppHandle) -> Result<DiagnosticReport, String> {
+pub(crate) fn build_report(app: &AppHandle) -> Result<DiagnosticReport, String> {
     let events = list_diagnostic_events(app.clone(), Some(MAX_EVENTS))?;
     let enabled = crash_reporting_status(app.clone())?.enabled;
-    let logging_enabled = diagnostic_logging_status(&app)?.enabled;
-    let diagnostics = serde_json::to_value(diagnostics::get_app_diagnostics(app)?)
+    let logging_enabled = diagnostic_logging_status(app)?.enabled;
+    let diagnostics = serde_json::to_value(diagnostics::get_app_diagnostics(app.clone())?)
         .map_err(|error| error.to_string())?;
     Ok(DiagnosticReport {
         format: "elyra-diagnostic-report",
         app_version: env!("CARGO_PKG_VERSION"),
         generated_at: now_string(),
-        note: "Elyra does not upload telemetry. Share this file only with someone you trust; it contains local counts and redacted error messages.",
+        note: "Elyra only uploads this report after you opt in and confirm. It contains local counts and redacted error messages, never message bodies or credentials.",
         crash_reporting_enabled: enabled,
         diagnostic_logging_enabled: logging_enabled,
         diagnostics,
@@ -235,12 +260,17 @@ pub fn export_diagnostic_report(app: AppHandle) -> Result<DiagnosticReport, Stri
     })
 }
 
+#[tauri::command]
+pub fn export_diagnostic_report(app: AppHandle) -> Result<DiagnosticReport, String> {
+    build_report(&app)
+}
+
 fn crash_reporting_status(app: AppHandle) -> Result<CrashReportingStatus, String> {
     let database = storage::connection(&app)?;
     Ok(CrashReportingStatus {
         enabled: setting_enabled(&database, "crash_reporting_enabled", false),
         automatic_upload: false,
-        note: "Optional preference for future crash reporting. No diagnostic data leaves this device automatically in 0.5.0.",
+        note: "Uploads are always manual: enable this preference, review the report, then choose Upload. Elyra never uploads diagnostics automatically.",
     })
 }
 

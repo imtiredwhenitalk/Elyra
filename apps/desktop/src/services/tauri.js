@@ -1383,6 +1383,18 @@ function fallbackInvoke(command, args = {}) {
       writeStore(DIAGNOSTICS_STORE, []);
       return Promise.resolve(removed);
     }
+    case "cloud_crash_report_preview":
+    case "cloud_upload_diagnostic_report":
+      return Promise.reject(new Error("Crash report uploads require the desktop build and an Elyra Cloud sign-in."));
+    case "cloud_list_reports":
+      return Promise.resolve([]);
+    case "cloud_delete_report":
+      return Promise.reject(new Error("Crash report uploads require the desktop build."));
+    case "cloud_events_start":
+    case "cloud_events_stop":
+      // The browser preview has no native WebSocket worker; main.js falls back
+      // to polling notifications.
+      return Promise.resolve();
     case "mailbox_stats":
       return Promise.resolve(statsOf(loadMailbox()));
     case "seed_demo_mailbox":
