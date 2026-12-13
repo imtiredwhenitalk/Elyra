@@ -937,6 +937,11 @@ Files changed: `server/src/events.rs`, `server/src/reports.rs`,
 `docs/en/user-guide.md`, `docs/ua/user-guide.md`, `docs/en/security.md`,
 `docs/ua/security.md`, `changes.md`.
 
-Validation: [OK] `rustfmt --check` on all changed Rust files; [OK] `node --check`
-for `main.js` and `tauri.js`. Rust compilation is pending: this machine has no
-MSVC linker and no MinGW `gcc`, so `cargo check` cannot link build scripts here.
+Validation: [OK] `cargo check -p elyra-server --all-targets` and
+`cargo check -p tauri-app --all-targets` (x86_64-pc-windows-gnu); [OK]
+`cargo test -p elyra-server` (19 unit tests plus the database integration
+suite); [OK] `rustfmt --check` on every changed Rust file; [OK] `node --check`
+for `main.js` and `tauri.js`. A full `cargo test -p tauri-app` link is not
+possible with GNU ld (`export ordinal too large` on the Tauri cdylib), so the
+desktop crate is verified with `cargo check`; the release workflow builds it
+with MSVC.

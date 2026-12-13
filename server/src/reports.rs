@@ -316,7 +316,12 @@ mod tests {
         assert!(sanitize(&report).is_err());
 
         let mut report = submission();
-        report.diagnostics = serde_json::json!({ "blob": "x".repeat(MAX_PAYLOAD_BYTES) });
+        // Redaction truncates each string to 600 characters, so a single huge
+        // blob cannot overshoot the limit; many redacted strings can.
+        let chunk = "ab ".repeat(200);
+        report.diagnostics = serde_json::json!({
+            "items": (0..300).map(|_| chunk.clone()).collect::<Vec<_>>()
+        });
         assert!(sanitize(&report).is_err());
     }
 

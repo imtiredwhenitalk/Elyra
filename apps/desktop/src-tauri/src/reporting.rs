@@ -246,7 +246,7 @@ pub(crate) fn build_report(app: &AppHandle) -> Result<DiagnosticReport, String> 
     let events = list_diagnostic_events(app.clone(), Some(MAX_EVENTS))?;
     let enabled = crash_reporting_status(app.clone())?.enabled;
     let logging_enabled = diagnostic_logging_status(app)?.enabled;
-    let diagnostics = serde_json::to_value(diagnostics::get_app_diagnostics(app)?)
+    let diagnostics = serde_json::to_value(diagnostics::get_app_diagnostics(app.clone())?)
         .map_err(|error| error.to_string())?;
     Ok(DiagnosticReport {
         format: "elyra-diagnostic-report",
