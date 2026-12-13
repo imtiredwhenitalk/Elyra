@@ -4,14 +4,16 @@
 //! side. The webview never receives the raw session after it has been stored;
 //! it only receives the account profile needed to render the interface.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use chrono::Utc;
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
+use tungstenite::{client::IntoClientRequest, connect, http::HeaderValue, Message};
 
-use crate::{secrets, storage};
+use crate::{reporting, secrets, storage};
 
 const SESSION_KEY: &str = "cloud_session";
 
@@ -403,6 +405,68 @@ pub fn cloud_health(app: AppHandle) -> Result<serde_json::Value, String> {
     parse_response(response)
 }
 
+fn crash_report_submission(app: &AppHandle) -> Result<serde_json::Value, String> {
+    let report = reporting::build_report(app)?;
+    let device_id = reporting::device_id(app)?;
+    let platform = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+    Ok(serde_json::json!({
+        "device_id": device_id,
+        "app_version": report.app_version,
+        "platform": platform,
+        "generated_at": report.generated_at,
+        "events": report.events,
+        "diagnostics": report.diagnostics,
+    }))
+}
+
+#[tauri::command(async)]
+pub fn cloud_crash_report_preview(app: AppHandle) -> Result<serde_json::Value, String> {
+    crash_report_submission(&app)
+}
+
+#[tauri::command(async)]
+pub fn cloud_upload_diagnostic_report(app: AppHandle) -> Result<serde_json::Value, String> {
+    if !reporting::crash_reporting_enabled(&app)? {
+        return Err(
+            "Enable optional crash reporting and review the report before uploading.".to_string(),
+        );
+    }
+    let session = require_session(&app)?;
+    let body = crash_report_submission(&app)?;
+    let url = format!("{}/v1/reports", api_base(&app)?);
+    let response = client()?
+        .post(url)
+        .bearer_auth(&session.access_token)
+        .json(&body)
+        .send()
+        .map_err(|error| error.to_string())?;
+    parse_response(response)
+}
+
+#[tauri::command(async)]
+pub fn cloud_list_reports(app: AppHandle) -> Result<serde_json::Value, String> {
+    let session = require_session(&app)?;
+    let url = format!("{}/v1/reports", api_base(&app)?);
+    let response = client()?
+        .get(url)
+        .bearer_auth(&session.access_token)
+        .send()
+        .map_err(|error| error.to_string())?;
+    parse_response(response)
+}
+
+#[tauri::command(async)]
+pub fn cloud_delete_report(app: AppHandle, id: String) -> Result<(), String> {
+    let session = require_session(&app)?;
+    let url = format!("{}/v1/reports/{}", api_base(&app)?, id);
+    let response = client()?
+        .delete(url)
+        .bearer_auth(&session.access_token)
+        .send()
+        .map_err(|error| error.to_string())?;
+    parse_response(response).map(|_| ())
+}
+
 #[derive(Debug, Serialize)]
 struct MailInput<'a> {
     to: &'a str,
@@ -442,6 +506,190 @@ pub fn cloud_mail_status(app: AppHandle) -> Result<serde_json::Value, String> {
     parse_response(response)
 }
 
+/// Bumped on every start/stop so a superseded worker exits at its next tick.
+static EVENTS_GENERATION: AtomicU64 = AtomicU64::new(0);
+const EVENTS_BACKOFF_START: Duration = Duration::from_secs(1);
+const EVENTS_BACKOFF_MAX: Duration = Duration::from_secs(30);
+/// A stream that stays open this long is considered healthy, so the next
+/// reconnect starts again from the shortest delay.
+const EVENTS_HEALTHY: Duration = Duration::from_secs(30);
+
+fn events_stale(generation: u64) -> bool {
+    EVENTS_GENERATION.load(Ordering::SeqCst) != generation
+}
+
+/// Sleep in short slices so a sign-out or a restart is noticed quickly instead
+/// of waiting out a long reconnect backoff.
+fn sleep_unless_stale(generation: u64, total: Duration) -> bool {
+    let slice = Duration::from_millis(250);
+    let mut remaining = total;
+    while !remaining.is_zero() {
+        if events_stale(generation) {
+            return true;
+        }
+        let step = remaining.min(slice);
+        std::thread::sleep(step);
+        remaining -= step;
+    }
+    events_stale(generation)
+}
+
+fn ws_endpoint(api_base: &str) -> String {
+    let base = api_base.trim_end_matches('/');
+    let base = if let Some(rest) = base.strip_prefix("https://") {
+        format!("wss://{rest}")
+    } else if let Some(rest) = base.strip_prefix("http://") {
+        format!("ws://{rest}")
+    } else {
+        base.to_string()
+    };
+    format!("{base}/v1/events/ws")
+}
+
+fn emit_cloud_event(app: &AppHandle, value: serde_json::Value) {
+    // A closed window is expected during shutdown; never panic on it.
+    let _ = app.emit("elyra-cloud-event", value);
+}
+
+fn emit_stream_status(app: &AppHandle, status: &str, detail: Option<&str>) {
+    emit_cloud_event(
+        app,
+        serde_json::json!({
+            "type": status,
+            "at": Utc::now().to_rfc3339(),
+            "data": { "detail": detail },
+        }),
+    );
+}
+
+/// Open one WebSocket connection and forward every server event to the
+/// webview. Returns when the socket closes; the caller decides whether to
+/// reconnect with backoff.
+fn stream_once(
+    app: &AppHandle,
+    generation: u64,
+    session: &CloudSession,
+    base: &str,
+) -> Result<(), String> {
+    let url = ws_endpoint(base);
+    let mut request = url
+        .as_str()
+        .into_client_request()
+        .map_err(|error| error.to_string())?;
+    // The token stays in a header so it does not appear in proxy logs.
+    let bearer = HeaderValue::from_str(&format!("Bearer {}", session.access_token))
+        .map_err(|_| "invalid session token".to_string())?;
+    request.headers_mut().insert("Authorization", bearer);
+    let (mut socket, _) = connect(request).map_err(|error| error.to_string())?;
+    emit_stream_status(app, "stream.connected", None);
+
+    loop {
+        if events_stale(generation) {
+            let _ = socket.close(None);
+            return Ok(());
+        }
+        match socket.read() {
+            Ok(Message::Text(text)) => {
+                if let Ok(value) = serde_json::from_str::<serde_json::Value>(text.as_str()) {
+                    emit_cloud_event(app, value);
+                }
+            }
+            Ok(Message::Close(frame)) => {
+                let code = frame.as_ref().map(|frame| u16::from(frame.code));
+                if code == Some(4001) {
+                    // The server rejected an expired token. Drop the local copy
+                    // so the next load_session reports a signed-out state.
+                    let _ = discard_session(app);
+                }
+                return Ok(());
+            }
+            // Ping/Pong/Binary carry no cloud payload. tungstenite answers
+            // pings itself; forwarding the tick lets the webview notice a
+            // half-open socket and fall back to polling.
+            Ok(Message::Ping(_)) | Ok(Message::Pong(_)) => {
+                emit_stream_status(app, "stream.alive", None)
+            }
+            Ok(_) => {}
+            Err(tungstenite::Error::ConnectionClosed) | Err(tungstenite::Error::AlreadyClosed) => {
+                return Ok(())
+            }
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+}
+
+fn run_event_stream(app: AppHandle, generation: u64) {
+    let mut backoff = EVENTS_BACKOFF_START;
+    loop {
+        if events_stale(generation) {
+            return;
+        }
+        let session = match load_session(&app) {
+            Ok(Some(session)) => session,
+            Ok(None) => {
+                emit_stream_status(&app, "session.expired", None);
+                return;
+            }
+            Err(error) => {
+                emit_stream_status(&app, "stream.disconnected", Some(&error));
+                if sleep_unless_stale(generation, Duration::from_secs(5)) {
+                    return;
+                }
+                continue;
+            }
+        };
+        let base = match api_base(&app) {
+            Ok(base) => base,
+            Err(error) => {
+                emit_stream_status(&app, "stream.disconnected", Some(&error));
+                if sleep_unless_stale(generation, backoff) {
+                    return;
+                }
+                backoff = (backoff * 2).min(EVENTS_BACKOFF_MAX);
+                continue;
+            }
+        };
+        let connected_at = std::time::Instant::now();
+        match stream_once(&app, generation, &session, &base) {
+            Ok(()) => {}
+            Err(error) => emit_stream_status(&app, "stream.disconnected", Some(&error)),
+        }
+        if events_stale(generation) {
+            return;
+        }
+        // Only a stream that stayed up long enough to be useful resets the
+        // ladder. A server that accepts and immediately drops the socket would
+        // otherwise turn reconnect into a hot loop.
+        if connected_at.elapsed() >= EVENTS_HEALTHY {
+            backoff = EVENTS_BACKOFF_START;
+        }
+        if sleep_unless_stale(generation, backoff) {
+            return;
+        }
+        backoff = (backoff * 2).min(EVENTS_BACKOFF_MAX);
+    }
+}
+
+#[tauri::command]
+pub fn cloud_events_start(app: AppHandle) -> Result<(), String> {
+    // Signed-out apps have nothing to subscribe to; starting a worker would
+    // immediately report a bogus "session expired" event.
+    if load_session(&app)?.is_none() {
+        return Ok(());
+    }
+    let generation = EVENTS_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    std::thread::Builder::new()
+        .name("elyra-cloud-events".into())
+        .spawn(move || run_event_stream(app, generation))
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn cloud_events_stop() {
+    EVENTS_GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -457,6 +705,18 @@ mod tests {
                 created_at: "2026-01-01T00:00:00Z".to_string(),
             },
         }
+    }
+
+    #[test]
+    fn websocket_endpoint_keeps_the_api_prefix_and_switches_scheme() {
+        assert_eq!(
+            ws_endpoint("https://mail.example.com/api"),
+            "wss://mail.example.com/api/v1/events/ws"
+        );
+        assert_eq!(
+            ws_endpoint("http://127.0.0.1:8787/"),
+            "ws://127.0.0.1:8787/v1/events/ws"
+        );
     }
 
     #[test]

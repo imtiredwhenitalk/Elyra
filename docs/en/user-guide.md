@@ -319,6 +319,16 @@ notification composer. The recipient must already have an account.
 Notifications are server-side records with a title and body. They are not email
 messages and are not end-to-end encrypted.
 
+While the desktop app is signed in, it keeps an authenticated WebSocket open to
+`/v1/events/ws`. New notifications, read receipts, sync-cursor changes and relay
+sends arrive immediately, so the bell badge updates without waiting for the next
+poll. If the connection drops, Elyra reconnects with exponential backoff and
+falls back to polling `GET /v1/notifications` every 15 seconds. When the access
+token expires, the server closes the stream with code `4001` and the app returns
+to the signed-out state instead of pretending it is still connected.
+
+The browser preview has no native WebSocket worker and always polls.
+
 ### Server URL
 
 The server URL is stored in SQLite `settings.api_url`. Change it under
@@ -502,14 +512,25 @@ a healthy result.
 The **Diagnostics & privacy** section adds:
 
 - **Allow diagnostic logging** — controls whether new events are stored locally.
-- **Enable optional crash reporting** — records a preference for a future
-  reporting endpoint. Elyra 0.5.0 has no upload endpoint and sends nothing
-  automatically.
+- **Allow optional crash report uploads** — off by default. When enabled while
+  signed in to Elyra Cloud, the **Review & upload report** button becomes
+  available. Nothing is ever uploaded automatically.
+- **Review & upload report** — shows the exact redacted JSON that will be sent
+  (device id, app version, platform, generated time, events and diagnostics).
+  Confirm the dialog to upload it, or cancel to keep it on this device.
+- **Uploaded reports** — lists reports stored for your account on the server,
+  newest first. Each row has **Delete**, which removes the server copy
+  permanently; local diagnostic events are not affected.
 - **Export diagnostic report** — downloads a JSON report containing app and
   database diagnostics plus redacted events. Secrets, email addresses, URL
   query strings and long opaque tokens are removed before an event is saved.
 - **Refresh events** and **Clear log** — inspect or remove local diagnostic
   history. Logs are capped at 500 events and 30 days.
+
+The server applies the same redaction rules again before storing an uploaded
+report, enforces a 64 KiB payload limit, and accepts at most ten reports per
+user per hour. Uploads require a signed-in Elyra Cloud session. Browser preview
+cannot upload reports.
 
 Unexpected JavaScript errors are written to the same local log, and the UI shows
 a single non-blocking warning so you know where to look.

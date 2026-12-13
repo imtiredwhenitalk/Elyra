@@ -1,4 +1,4 @@
-﻿[200 OK] Поліпшено автооновлення десктопа та автоматизацію Dependabot PR:
+[200 OK] Поліпшено автооновлення десктопа та автоматизацію Dependabot PR:
 
 - Updater UX: у pps/desktop/src-tauri/src/updates.rs та pps/desktop/src/main.js статус/повідомлення для актуальної версії тепер показує "Elyra is up to date" (замість загального "latest version"); виправлено пошкоджені символи в UI оновлення.
 - Десктоп: додано періодичну фонову перевірку оновлень кожні 6 годин під час роботи застосунку (лише коли увімкнено auto-check) і пункт "Check for updates" у command palette.
@@ -880,3 +880,63 @@ intended for CI: no local toolchain is available, so `cargo test -p elyra-server
 was not executed here.
 
 
+[200 OK] Implemented GitHub issue #57 (authenticated WebSocket live updates) and
+issue #12 (consent-gated crash reporting backend):
+
+Server live updates: added `server/src/events.rs` with a per-user `broadcast`
+event hub and the `{ "type", "at", "data" }` envelope. `GET /v1/events/ws`
+authenticates with `Authorization: Bearer` (with a documented `?token=`
+fallback), sends a `ready` frame containing the token expiry, pings every 30
+seconds, forwards only the subscriber's events, emits `resync` when a client
+lags behind the ring buffer, and closes with application code `4001` when the
+token expires. Published `notification.created`, `notification.read`,
+`sync.cursor.updated` and `mail.sent`. Added `AuthService::verify_claims` so the
+socket can close exactly when the REST API would reject the token, enabled axum
+`ws` and tokio `sync`/`time`, and limited inbound frames to 64 KiB.
+
+Server crash reports: added `server/src/reports.rs` and a `crash_reports` table
+with an index on `(user_id, received_at)`. Uploads are authenticated, scoped to
+`user_id`, re-redacted on the server with pre-compiled regular expressions,
+capped at 200 events, 128-character identifiers and 64 KiB after redaction, and
+rate limited to 10 reports per user per hour (`429 rate_limited`). Added
+`POST /v1/reports`, `GET /v1/reports` (up to 50, newest first) and
+`DELETE /v1/reports/:id` (owner only).
+
+Desktop: added `cloud_events_start`/`cloud_events_stop` backed by a blocking
+`tungstenite` worker in a dedicated thread. The worker reconnects with
+exponential backoff (1-30 s, reset only after a healthy connection), notices
+sign-out through a generation counter, forwards server pings as `stream.alive`,
+and clears the stored session when the server closes with `4001`. The webview
+starts the stream on boot and after login, stops it on sign-out, refreshes
+notifications/cursor/mail state on each event, and falls back to 15-second
+polling when the stream is down or silent for 75 seconds. Added the per-device
+crash-report id, report builder, review-before-send modal with the exact
+payload, upload/list/delete commands, uploaded-report list with per-row delete,
+and settings gating: uploads stay off by default and need an explicit
+confirmation. Added browser-preview fallbacks for every new command.
+
+Deployment: `/api/` in `infrastructure/web/nginx.conf` now forwards the
+WebSocket `Upgrade`/`Connection` headers (via a `map`) and uses a 300-second
+read timeout so the live stream works through the bundled Caddy and nginx stack.
+
+Docs: documented the event envelope, event types, heartbeat, `resync` and close
+code in `docs/en|ua/server.md`; crash-report shape, limits, retention, deletion
+and opt-out in the server guide; live-update behavior and the crash-report
+review flow in both user guides; and the new authorization/validation controls
+and threats in both security guides.
+
+Files changed: `server/src/events.rs`, `server/src/reports.rs`,
+`server/src/api.rs`, `server/src/auth.rs`, `server/src/database.rs`,
+`server/src/main.rs`, `server/Cargo.toml`, `Cargo.lock`,
+`infrastructure/web/nginx.conf`, `apps/desktop/src-tauri/Cargo.toml`,
+`apps/desktop/src-tauri/src/cloud.rs`,
+`apps/desktop/src-tauri/src/reporting.rs`,
+`apps/desktop/src-tauri/src/lib.rs`, `apps/desktop/src/main.js`,
+`apps/desktop/src/services/tauri.js`, `apps/desktop/src/index.html`,
+`apps/desktop/src/styles.css`, `docs/en/server.md`, `docs/ua/server.md`,
+`docs/en/user-guide.md`, `docs/ua/user-guide.md`, `docs/en/security.md`,
+`docs/ua/security.md`, `changes.md`.
+
+Validation: [OK] `rustfmt --check` on all changed Rust files; [OK] `node --check`
+for `main.js` and `tauri.js`. Rust compilation is pending: this machine has no
+MSVC linker and no MinGW `gcc`, so `cargo check` cannot link build scripts here.

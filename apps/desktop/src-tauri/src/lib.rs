@@ -181,7 +181,13 @@ pub fn run() {
             cloud::cloud_health,
             cloud::cloud_api_url,
             cloud::cloud_set_api_url,
-            cloud::cloud_mail_status
+            cloud::cloud_mail_status,
+            cloud::cloud_crash_report_preview,
+            cloud::cloud_upload_diagnostic_report,
+            cloud::cloud_list_reports,
+            cloud::cloud_delete_report,
+            cloud::cloud_events_start,
+            cloud::cloud_events_stop
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

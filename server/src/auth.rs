@@ -87,6 +87,12 @@ impl AuthService {
     }
 
     pub fn verify(&self, token: &str) -> Result<Uuid, AuthError> {
+        self.verify_claims(token).map(|claims| claims.sub)
+    }
+
+    /// Verify a token and keep the expiry claim so a long-lived connection can
+    /// close itself at the same moment the REST API would start rejecting it.
+    pub fn verify_claims(&self, token: &str) -> Result<Claims, AuthError> {
         decode::<Claims>(
             token,
             &DecodingKey::from_secret(self.secret.as_bytes()),
@@ -94,7 +100,7 @@ impl AuthService {
             // jsonwebtoken 10 rejects alg confusion and type confusion in claims.
             &Validation::new(Algorithm::HS256),
         )
-        .map(|data| data.claims.sub)
+        .map(|data| data.claims)
         .map_err(|_| AuthError::InvalidToken)
     }
 }
@@ -133,6 +139,10 @@ mod tests {
         let user_id = Uuid::new_v4();
         let (token, expires_at) = auth.issue(user_id).expect("issue token");
         assert_eq!(auth.verify(&token).expect("verify token"), user_id);
+        // The live event stream needs the expiry claim, not just the subject.
+        let claims = auth.verify_claims(&token).expect("verify claims");
+        assert_eq!(claims.sub, user_id);
+        assert_eq!(claims.exp, expires_at.timestamp() as usize);
         assert!(expires_at > Utc::now());
 
         let other = AuthService::new("another-test-secret-at-least-32-chars", 24);

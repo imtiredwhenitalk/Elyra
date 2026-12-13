@@ -625,7 +625,7 @@
                   <input id="diagnostic-logging" type="checkbox" checked />
                 </label>
                 <label class="setting-toggle">
-                  <span><b>Enable optional crash reporting</b><small>Records your preference for a future reporting endpoint. No data is sent anywhere in 0.5.0.</small></span>
+                  <span><b>Allow optional crash report uploads</b><small>Lets you review a redacted report and upload it to your Elyra server after signing in. Nothing is uploaded automatically.</small></span>
                   <input id="crash-reporting" type="checkbox" />
                 </label>
                 <div class="diagnostic-events" id="diagnostic-events"></div>
@@ -634,12 +634,18 @@
                     <svg class="icon"><use href="#i-download"></use></svg>
                     Export diagnostic report
                   </button>
+                  <button class="ghost-button" type="button" id="upload-diagnostics" disabled>
+                    <svg class="icon"><use href="#i-cloud"></use></svg>
+                    Review &amp; upload report
+                  </button>
                   <button class="ghost-button" type="button" id="refresh-diagnostic-events">
                     <svg class="icon"><use href="#i-refresh"></use></svg>
                     Refresh events
                   </button>
                   <button class="text-button" type="button" id="clear-diagnostics">Clear log</button>
                 </div>
+                <p class="settings-note" id="crash-report-note">Sign in to Elyra Cloud and enable uploads to send a reviewed report.</p>
+                <div class="diagnostic-events" id="uploaded-reports"></div>
               </fieldset>
 
               <fieldset class="settings-section">

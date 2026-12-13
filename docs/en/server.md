@@ -4,7 +4,8 @@
 # Server and API
 
 The Elyra server is a small authenticated Rust service. It provides account
-registration and login, user metadata, sync cursors, in-app notifications, and an
+registration and login, user metadata, sync cursors, in-app notifications,
+opt-in redacted crash reports, an authenticated live event stream, and an
 optional outbound SMTP relay. It does **not** store mailboxes, IMAP passwords,
 desktop encryption keys, or message bodies.
 
@@ -18,6 +19,7 @@ This page is the technical reference. For a production VPS walkthrough, use
 | User id, email, display name, Argon2id password hash | IMAP/SMTP passwords |
 | Sync cursor per user | Mailbox contents or attachments |
 | In-app notifications | Desktop encryption keys |
+| Opt-in, redacted crash reports | Raw diagnostics or message bodies |
 | Optional relay configuration (environment only) | Relay message bodies |
 
 The desktop talks to the server over HTTPS. IMAP and SMTP traffic goes directly
@@ -143,6 +145,16 @@ notifications (
   body TEXT NOT NULL,
   is_read BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)
+
+crash_reports (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device_id TEXT NOT NULL,
+  app_version TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  payload JSONB NOT NULL
 )
 ```
 
@@ -435,6 +447,126 @@ Errors:
 | 503 | `mail_not_configured` | `ELYRA_SMTP_HOST` is empty |
 | 502 | `mail_delivery_failed` | SMTP connection, authentication, or delivery failed |
 
+## Crash reports
+
+Crash reports are optional and consent-gated on the desktop. The server accepts
+a report only from an authenticated user, re-applies the desktop redaction
+rules, enforces a 64 KiB payload limit, and allows at most ten reports per user
+per hour.
+
+The stored payload has this shape:
+
+```json
+{
+  "format": "elyra-crash-report",
+  "schema": 1,
+  "device_id": "0123456789abcdef0123456789abcdef",
+  "app_version": "0.5.1",
+  "platform": "windows x86_64",
+  "generated_at": "2026-12-13 10:00:00",
+  "events": [
+    {
+      "level": "error",
+      "category": "sync",
+      "code": "sync.status",
+      "message": "Failed for [email] with api_key=[redacted]",
+      "created_at": "2026-12-13 10:00:00"
+    }
+  ],
+  "diagnostics": { "app_version": "0.5.1" }
+}
+```
+
+Every string is redacted, and values under keys such as `token`, `password`,
+`secret`, `authorization` and `api_key` become `[redacted]`. Reports contain no
+mailbox contents, attachments, IMAP/SMTP passwords or encryption keys.
+
+Reports are kept until the owner deletes them; there is no automatic server-side
+expiry. Turning off the desktop upload preference stops future uploads but does
+not delete reports that were already stored.
+
+### `POST /v1/reports`
+
+Protected. Stores one redacted report and returns it with its assigned id and
+server `received_at` timestamp.
+
+Request:
+
+```json
+{
+  "device_id": "0123456789abcdef0123456789abcdef",
+  "app_version": "0.5.1",
+  "platform": "windows x86_64",
+  "generated_at": "2026-12-13 10:00:00",
+  "events": [],
+  "diagnostics": {}
+}
+```
+
+Validation: `device_id`, `app_version`, `platform` and `generated_at` are
+non-empty and at most 128 characters, at most 200 events are accepted, and the
+redacted payload must stay under 64 KiB.
+
+Errors: `400 bad_request`, `401 unauthorized` / `auth_error`,
+`429 rate_limited`, `500 internal_error`.
+
+### `GET /v1/reports`
+
+Protected. Returns up to 50 reports belonging to the caller, newest first. The
+response includes the redacted payload so the user can review what was stored.
+
+### `DELETE /v1/reports/:id`
+
+Protected. Deletes a report only if it belongs to the caller. Returns `204` on
+success and `404 not_found` otherwise.
+
+## Live events
+
+### `GET /v1/events/ws`
+
+Protected WebSocket upgrade. Authenticate with `Authorization: Bearer <jwt>`.
+A `?token=<jwt>` query parameter exists as a fallback for clients that cannot
+set headers on the upgrade; request URLs may be logged by proxies, so the
+header is preferred.
+
+After the upgrade the server sends one ready frame:
+
+```json
+{
+  "type": "ready",
+  "at": "2026-12-13T10:00:00Z",
+  "data": { "expires_at": "2026-12-14T10:00:00Z" }
+}
+```
+
+Every following frame uses the same envelope and contains only events for the
+token's user:
+
+```json
+{ "type": "notification.created", "at": "2026-12-13T10:00:01Z", "data": { "id": "..." } }
+```
+
+| `type` | `data` | Emitted when |
+| --- | --- | --- |
+| `notification.created` | Full notification record | A notification is sent to the user |
+| `notification.read` | `{ "id": "<uuid>" }` | The user marks a notification read |
+| `sync.cursor.updated` | `{ "cursor": ..., "synced_at": "..." }` | `PUT /v1/sync/cursor` succeeds |
+| `mail.sent` | `{ "status": "sent", "to": "..." }` | The relay accepts a message |
+| `resync` | `{ "skipped": <n> }` | The subscriber lagged behind the in-memory buffer |
+
+Behavior:
+
+- Events are in-memory only: they are not persisted and are not replayed after
+  a reconnect. A reconnecting client refetches the REST resources it needs.
+- A subscriber only receives events whose user id matches its token.
+- The server sends a WebSocket ping every 30 seconds.
+- When the token expires the server closes the stream with code `4001` and
+  reason `access token expired`.
+- A client that cannot use WebSockets keeps polling `GET /v1/notifications`.
+- The bundled Caddy and nginx configuration forwards the `Upgrade` and
+  `Connection` headers, so the stream works through the production stack. A
+  custom reverse proxy must forward them too, or clients fall back to polling.
+
 ## Error format
 
 Every API error uses the same shape:
@@ -450,6 +582,7 @@ Every API error uses the same shape:
 | 401 | `auth_error` | Invalid credentials or invalid/expired token |
 | 404 | `not_found` | Missing user, notification, or resource |
 | 409 | `conflict` | Email already registered |
+| 429 | `rate_limited` | Too many crash reports in the last hour |
 | 500 | `internal_error` | Database or unexpected failure; details are logged, not returned |
 | 502 | `mail_delivery_failed` | Relay could not deliver |
 | 503 | `mail_not_configured` | Relay is disabled |
@@ -504,6 +637,12 @@ The desktop client calls the server through `cloud.rs` and
 | `cloud_update_cursor` | `PUT /v1/sync/cursor` |
 | `cloud_health` | `GET /health` |
 | `cloud_mail_status` | `GET /v1/mail/status` |
+| `cloud_crash_report_preview` | Local redacted payload preview |
+| `cloud_upload_diagnostic_report` | `POST /v1/reports` |
+| `cloud_list_reports` | `GET /v1/reports` |
+| `cloud_delete_report` | `DELETE /v1/reports/:id` |
+| `cloud_events_start` | `GET /v1/events/ws` (background worker) |
+| `cloud_events_stop` | Closes the worker |
 | `send_email` fallback | `POST /v1/mail/send` |
 
 ### API URL resolution

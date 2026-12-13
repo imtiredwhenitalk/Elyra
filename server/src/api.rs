@@ -1,18 +1,38 @@
 use axum::{
-    extract::{Path, State},
+    extract::{
+        ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
+        Path, Query, State,
+    },
     http::{header::AUTHORIZATION, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::broadcast;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use uuid::Uuid;
 
-use crate::{auth::AuthError, mailer::MailError, users::UserRecord, AppState};
+use crate::{
+    auth::{AuthError, Claims},
+    mailer::MailError,
+    reports::{self, ReportRecord, ReportSubmission},
+    users::UserRecord,
+    AppState,
+};
+
+/// Close code used when a token expires while the stream is open. It sits in
+/// the application range so clients can distinguish it from a network drop.
+const CLOSE_TOKEN_EXPIRED: u16 = 4001;
+/// Keep-alive interval. A ping also lets the blocking desktop thread notice a
+/// sign-out or a dead connection within half a minute.
+const HEARTBEAT: Duration = Duration::from_secs(30);
+/// Largest frame a subscriber may send. The stream is server-push only.
+const MAX_WS_MESSAGE: usize = 64 * 1024;
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
@@ -28,6 +48,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/notifications/:id/read", patch(mark_notification_read))
         .route("/v1/mail/status", get(mail_status))
         .route("/v1/mail/send", post(send_mail))
+        .route("/v1/reports", get(list_reports).post(create_report))
+        .route("/v1/reports/:id", delete(delete_report))
+        .route("/v1/events/ws", get(events_socket))
         .with_state(state)
         .layer(CorsLayer::permissive())
         .layer(TraceLayer::new_for_http())
@@ -180,6 +203,14 @@ async fn update_cursor(
         .update_cursor(user_id, input.cursor.as_deref())
         .await
         .map_err(ApiError::Database)?;
+    state.events.publish(
+        user_id,
+        "sync.cursor.updated",
+        serde_json::json!({
+            "cursor": input.cursor,
+            "synced_at": Utc::now().to_rfc3339(),
+        }),
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -227,6 +258,11 @@ async fn create_notification(
     .fetch_one(&state.database.0)
     .await
     .map_err(ApiError::Database)?;
+    state.events.publish(
+        recipient_id,
+        "notification.created",
+        serde_json::to_value(&notification).unwrap_or(serde_json::Value::Null),
+    );
     Ok((StatusCode::CREATED, Json(notification)))
 }
 
@@ -262,6 +298,11 @@ async fn mark_notification_read(
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
+    state.events.publish(
+        user_id,
+        "notification.read",
+        serde_json::json!({ "id": id }),
+    );
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -309,7 +350,184 @@ async fn send_mail(
         .send(to, subject, &input.body, reply_to)
         .await
         .map_err(ApiError::Mail)?;
+    state.events.publish(
+        sender,
+        "mail.sent",
+        serde_json::json!({ "status": "sent", "to": to }),
+    );
     Ok(Json(serde_json::json!({ "status": "sent" })))
+}
+
+#[derive(Debug, Deserialize)]
+struct EventsQuery {
+    /// Fallback for clients that cannot set request headers on the upgrade.
+    /// The desktop app uses the `Authorization` header instead, which keeps
+    /// the token out of request logs and proxies.
+    token: Option<String>,
+}
+
+async fn events_socket(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<EventsQuery>,
+    upgrade: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+    let token = match bearer_token(&headers) {
+        Ok(token) => token.to_string(),
+        Err(_) => query
+            .token
+            .filter(|token| !token.trim().is_empty())
+            .ok_or(ApiError::Unauthorized)?,
+    };
+    let claims = state.auth.verify_claims(&token).map_err(ApiError::Auth)?;
+    // The server never needs a large inbound frame: clients only answer pings.
+    Ok(upgrade
+        .max_message_size(MAX_WS_MESSAGE)
+        .max_frame_size(MAX_WS_MESSAGE)
+        .on_upgrade(move |socket| stream_events(socket, state, claims)))
+}
+
+async fn stream_events(mut socket: WebSocket, state: Arc<AppState>, claims: Claims) {
+    let user_id = claims.sub;
+    let mut receiver = state.events.subscribe();
+    let ready = serde_json::json!({
+        "type": "ready",
+        "at": Utc::now().to_rfc3339(),
+        "data": {
+            "expires_at": DateTime::from_timestamp(claims.exp as i64, 0)
+                .map(|time| time.to_rfc3339())
+                .unwrap_or_default(),
+        },
+    });
+    if send_json(&mut socket, &ready).await.is_err() {
+        return;
+    }
+
+    let mut heartbeat = tokio::time::interval(HEARTBEAT);
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    // The first tick of an interval is immediate.
+    heartbeat.tick().await;
+
+    loop {
+        let remaining = claims.exp as i64 - Utc::now().timestamp();
+        if remaining <= 0 {
+            let _ = close_with(&mut socket, CLOSE_TOKEN_EXPIRED, "access token expired").await;
+            return;
+        }
+        let expiry = tokio::time::sleep(Duration::from_secs(remaining as u64));
+        tokio::pin!(expiry);
+
+        tokio::select! {
+            _ = &mut expiry => {
+                let _ = close_with(&mut socket, CLOSE_TOKEN_EXPIRED, "access token expired").await;
+                return;
+            }
+            _ = heartbeat.tick() => {
+                if socket.send(Message::Ping(Vec::new())).await.is_err() {
+                    return;
+                }
+            }
+            incoming = socket.recv() => {
+                match incoming {
+                    None | Some(Err(_)) | Some(Ok(Message::Close(_))) => return,
+                    Some(Ok(Message::Ping(payload))) => {
+                        if socket.send(Message::Pong(payload)).await.is_err() {
+                            return;
+                        }
+                    }
+                    Some(Ok(_)) => {}
+                }
+            }
+            event = receiver.recv() => {
+                match event {
+                    Ok(event) if event.user_id == user_id => {
+                        let value = serde_json::to_value(&event).unwrap_or(serde_json::Value::Null);
+                        if send_json(&mut socket, &value).await.is_err() {
+                            return;
+                        }
+                    }
+                    // Another user's event is not a subscription error: keep
+                    // waiting instead of closing the stream.
+                    Ok(_) => {}
+                    Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                        let resync = serde_json::json!({
+                            "type": "resync",
+                            "at": Utc::now().to_rfc3339(),
+                            "data": { "skipped": skipped },
+                        });
+                        if send_json(&mut socket, &resync).await.is_err() {
+                            return;
+                        }
+                    }
+                    Err(broadcast::error::RecvError::Closed) => return,
+                }
+            }
+        }
+    }
+}
+
+async fn send_json(socket: &mut WebSocket, value: &serde_json::Value) -> Result<(), axum::Error> {
+    let text = serde_json::to_string(value).unwrap_or_else(|_| "{}".to_string());
+    socket.send(Message::Text(text)).await
+}
+
+async fn close_with(
+    socket: &mut WebSocket,
+    code: u16,
+    reason: &'static str,
+) -> Result<(), axum::Error> {
+    socket
+        .send(Message::Close(Some(CloseFrame {
+            code,
+            reason: reason.into(),
+        })))
+        .await
+}
+
+async fn create_report(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(input): Json<ReportSubmission>,
+) -> Result<(StatusCode, Json<ReportRecord>), ApiError> {
+    let user_id = authenticated_user(&state, &headers)?;
+    if reports::recent_count(&state.database, user_id)
+        .await
+        .map_err(ApiError::Database)?
+        >= reports::REPORTS_PER_HOUR
+    {
+        return Err(ApiError::RateLimited);
+    }
+    let payload = reports::sanitize(&input).map_err(ApiError::BadRequest)?;
+    let report = reports::insert(&state.database, user_id, &input, &payload)
+        .await
+        .map_err(ApiError::Database)?;
+    Ok((StatusCode::CREATED, Json(report)))
+}
+
+async fn list_reports(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<ReportRecord>>, ApiError> {
+    let user_id = authenticated_user(&state, &headers)?;
+    let reports = reports::list(&state.database, user_id, 50)
+        .await
+        .map_err(ApiError::Database)?;
+    Ok(Json(reports))
+}
+
+async fn delete_report(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, ApiError> {
+    let user_id = authenticated_user(&state, &headers)?;
+    if !reports::delete(&state.database, user_id, id)
+        .await
+        .map_err(ApiError::Database)?
+    {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn validate_credentials(input: &Credentials) -> Result<(), ApiError> {
@@ -392,6 +610,7 @@ enum ApiError {
     Conflict(String),
     Unauthorized,
     NotFound,
+    RateLimited,
     Auth(AuthError),
     Mail(MailError),
     Database(sqlx::Error),
@@ -411,6 +630,11 @@ impl IntoResponse for ApiError {
                 StatusCode::NOT_FOUND,
                 "not_found",
                 "resource not found".into(),
+            ),
+            Self::RateLimited => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "rate_limited",
+                "too many reports; try again later".into(),
             ),
             Self::Auth(error) => (StatusCode::UNAUTHORIZED, "auth_error", error.to_string()),
             Self::Mail(error) => {
@@ -446,8 +670,8 @@ impl IntoResponse for ApiError {
 mod tests {
     use super::*;
     use crate::{
-        auth::AuthService, database::Database, mailer::MailService, sync::SyncService,
-        users::UserService,
+        auth::AuthService, database::Database, events::EventHub, mailer::MailService,
+        sync::SyncService, users::UserService,
     };
     use axum::http::HeaderValue;
     use sqlx::postgres::PgPoolOptions;
@@ -541,6 +765,7 @@ mod tests {
             users: UserService::new(database.clone()),
             sync: SyncService::new(database.clone()),
             mail: MailService::unconfigured(),
+            events: EventHub::new(),
         }))
     }
 
@@ -862,6 +1087,7 @@ mod tests {
         .expect("register recipient")
         .0;
 
+        let mut events = state.events.subscribe();
         let (status, created) = create_notification(
             State(state.clone()),
             auth_header(&sender.access_token),
@@ -878,6 +1104,11 @@ mod tests {
         assert_eq!(created.sender_id, sender.user.id);
         assert_eq!(created.recipient_id, recipient.user.id);
         assert!(!created.is_read);
+
+        let event = events.try_recv().expect("notification event published");
+        assert_eq!(event.user_id, recipient.user.id);
+        assert_eq!(event.kind, "notification.created");
+        assert_eq!(event.data["id"], serde_json::json!(created.id));
 
         let sender_list =
             list_notifications(State(state.clone()), auth_header(&sender.access_token))

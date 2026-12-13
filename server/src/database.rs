@@ -77,7 +77,18 @@ impl Database {
                 body TEXT NOT NULL,
                 is_read BOOLEAN NOT NULL DEFAULT FALSE,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-             );",
+             );
+             CREATE TABLE IF NOT EXISTS crash_reports (
+                id UUID PRIMARY KEY,
+                user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                device_id TEXT NOT NULL,
+                app_version TEXT NOT NULL,
+                platform TEXT NOT NULL,
+                received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                payload JSONB NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS idx_crash_reports_user_received
+                 ON crash_reports (user_id, received_at DESC);",
         )
         .execute(&self.0)
         .await?;

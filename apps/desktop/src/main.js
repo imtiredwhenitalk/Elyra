@@ -43,6 +43,9 @@ const state = {
   syncStatus: null,
   outbox: [],
   diagnosticEvents: [],
+  uploadedReports: [],
+  eventStreamConnected: false,
+  eventStreamSeenAt: 0,
 };
 
 const QUICK_FILTERS = ["all", "unread", "starred", "important", "high", "urgent", "attachments"];
@@ -283,8 +286,163 @@ async function refreshDiagnosticEvents() {
     const logging = await invoke("get_diagnostic_logging_status");
     const loggingNode = $("#diagnostic-logging");
     if (loggingNode) loggingNode.checked = Boolean(logging.enabled);
+    updateCrashUploadState();
+    await refreshUploadedReports();
   } catch (error) {
     console.error("Diagnostic events failed", error);
+  }
+}
+
+function renderUploadedReports(reports) {
+  state.uploadedReports = Array.isArray(reports) ? reports : [];
+  const host = $("#uploaded-reports");
+  if (!host) return;
+  if (!state.session) {
+    host.innerHTML = `<span>Sign in to Elyra Cloud to review uploaded reports.</span>`;
+    return;
+  }
+  if (!state.uploadedReports.length) {
+    host.innerHTML = `<span>No crash reports uploaded from this account.</span>`;
+    return;
+  }
+  host.innerHTML = state.uploadedReports.map((report) => `
+    <div class="diagnostic-event">
+      <b>${escapeHtml(report.app_version || "report")}</b>
+      <span>${escapeHtml(report.platform || "")}</span>
+      <span title="${escapeHtml(report.device_id || "")}">${escapeHtml(String(report.device_id || "").slice(0, 12))}</span>
+      <small>${new Date(report.received_at).toLocaleString()}</small>
+      <button class="text-button danger-text" type="button" data-delete-report="${escapeHtml(report.id)}">Delete</button>
+    </div>
+  `).join("");
+}
+
+async function refreshUploadedReports() {
+  if (!state.session || !isDesktopRuntime()) {
+    renderUploadedReports([]);
+    return;
+  }
+  try {
+    renderUploadedReports(await invoke("cloud_list_reports"));
+  } catch (error) {
+    console.error("Uploaded reports failed", error);
+  }
+}
+
+function updateCrashUploadState() {
+  const button = $("#upload-diagnostics");
+  const note = $("#crash-report-note");
+  const enabled = Boolean($("#crash-reporting")?.checked);
+  const available = Boolean(state.session) && isDesktopRuntime() && enabled;
+  if (button) button.disabled = !available;
+  if (!note) return;
+  if (!isDesktopRuntime()) {
+    note.textContent = "Crash report upload is only available in the desktop app.";
+  } else if (!state.session) {
+    note.textContent = "Sign in to Elyra Cloud to upload a reviewed report.";
+  } else if (!enabled) {
+    note.textContent = "Enable optional crash report uploads, then review the redacted report before it leaves this device.";
+  } else {
+    note.textContent = "Uploads are manual. You will see the exact redacted JSON before anything is sent.";
+  }
+}
+
+function reviewCrashReport(report) {
+  return new Promise((resolve) => {
+    const previous = document.activeElement;
+    const backdrop = document.createElement("div");
+    backdrop.className = "modal-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.setAttribute("aria-labelledby", "crash-review-title");
+    const preview = JSON.stringify(report, null, 2);
+    backdrop.innerHTML = `
+      <div class="modal-card crash-review-modal">
+        <div class="modal-header">
+          <div><span class="eyebrow">Privacy check</span><h2 id="crash-review-title">Review crash report</h2></div>
+          <button class="icon-button" type="button" data-close aria-label="Close dialog">${icon("x")}</button>
+        </div>
+        <p class="modal-message">This is exactly what will be uploaded to your Elyra server. Credentials, email addresses and message bodies are redacted on this device and again on the server.</p>
+        <details class="crash-review-details">
+          <summary>Show the full report</summary>
+          <pre>${escapeHtml(preview)}</pre>
+        </details>
+        <div class="panel-actions-row">
+          <button class="primary-button" type="button" data-confirm>${icon("cloud")} Upload report</button>
+          <button class="ghost-button" type="button" data-cancel>Cancel</button>
+        </div>
+      </div>`;
+    document.body.append(backdrop);
+    const finish = (answer) => {
+      document.removeEventListener("keydown", onKeydown, true);
+      backdrop.remove();
+      if (previous instanceof HTMLElement) previous.focus();
+      resolve(answer);
+    };
+    const focusables = () => [...backdrop.querySelectorAll("button, summary")];
+    const onKeydown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finish(false);
+      }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeydown, true);
+    backdrop.querySelector("[data-confirm]").addEventListener("click", () => finish(true));
+    backdrop.querySelector("[data-cancel]").addEventListener("click", () => finish(false));
+    backdrop.querySelector("[data-close]").addEventListener("click", () => finish(false));
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) finish(false);
+    });
+    backdrop.querySelector("[data-confirm]").focus();
+  });
+}
+
+async function uploadDiagnosticReport() {
+  if (!state.session) {
+    showAuthModal("login");
+    return;
+  }
+  if (!$("#crash-reporting")?.checked) {
+    showToast("Enable optional crash report uploads first", "error");
+    return;
+  }
+  try {
+    const report = await invoke("cloud_crash_report_preview");
+    const confirmed = await reviewCrashReport(report);
+    if (!confirmed) return;
+    const uploaded = await invoke("cloud_upload_diagnostic_report");
+    showToast(`Report uploaded${uploaded?.received_at ? " for review" : ""}`, "success");
+    await refreshUploadedReports();
+  } catch (error) {
+    showToast(error.message || "Could not upload the report", "error");
+  }
+}
+
+async function deleteUploadedReport(id) {
+  const confirmed = await confirmAction({
+    title: "Delete this uploaded report?",
+    message: "The server copy is removed permanently. Local diagnostic events are not affected.",
+    confirmLabel: "Delete report",
+    destructive: true,
+  });
+  if (!confirmed) return;
+  try {
+    await invoke("cloud_delete_report", { id });
+    await refreshUploadedReports();
+    showToast("Uploaded report deleted", "success");
+  } catch (error) {
+    showToast(error.message || "Could not delete the report", "error");
   }
 }
 
@@ -1768,6 +1926,69 @@ async function refreshNotifications() {
   }
 }
 
+function startCloudEvents() {
+  if (!isDesktopRuntime() || !state.session) return;
+  invoke("cloud_events_start").catch((error) => {
+    console.error("Live updates failed to start", error);
+  });
+}
+
+function stopCloudEvents() {
+  state.eventStreamConnected = false;
+  if (!isDesktopRuntime()) return;
+  invoke("cloud_events_stop").catch(() => {});
+}
+
+async function handleExpiredSession() {
+  stopCloudEvents();
+  await clearSession().catch(() => {});
+  state.session = null;
+  updateAccountUi();
+  renderSettings();
+  renderUploadedReports([]);
+  updateCrashUploadState();
+  showToast("Your Elyra Cloud session expired. Sign in again for live updates.", "error");
+}
+
+function handleCloudEvent(event) {
+  const payload = event?.payload || {};
+  state.eventStreamSeenAt = Date.now();
+  switch (payload.type) {
+    case "ready":
+    case "stream.connected":
+    case "stream.alive":
+      state.eventStreamConnected = true;
+      return;
+    case "stream.disconnected":
+    case "stream.stopped":
+      state.eventStreamConnected = false;
+      return;
+    case "session.expired":
+      handleExpiredSession().catch(() => {});
+      return;
+    case "notification.created": {
+      refreshNotifications().catch(() => {});
+      const title = payload.data?.title;
+      if (title) showToast(`New notification: ${title}`, "success");
+      return;
+    }
+    case "notification.read":
+    case "resync":
+      // A resync means this client fell behind the ring buffer; refetching the
+      // REST list restores the same state the live stream would have delivered.
+      refreshNotifications().catch(() => {});
+      return;
+    case "sync.cursor.updated":
+      refreshSyncState().catch(() => {});
+      return;
+    case "mail.sent":
+      refreshCloudMailStatus().catch(() => {});
+      return;
+    default:
+      return;
+  }
+}
+
 async function openNotifications() {
   const popover = $("#notification-popover");
   if (!state.session) {
@@ -1861,9 +2082,12 @@ function showAuthModal(mode = "login", { onboarding = false } = {}) {
       state.session = getSession();
       localStorage.removeItem("elyra-onboarding-skipped");
       gate.hidden = true;
+      startCloudEvents();
       updateAccountUi();
       await refreshCloudMailStatus();
       renderSettings();
+      updateCrashUploadState();
+      await refreshUploadedReports().catch(() => {});
       await refreshNotifications().catch(() => {});
       showToast(mode === "login" ? "Signed in" : "Account created", "success");
     } catch (error) {
@@ -2528,7 +2752,10 @@ function bindEvents() {
     if (event.target.closest("#refresh-diagnostics")) renderDiagnostics();
     if (event.target.closest("#refresh-diagnostic-events")) refreshDiagnosticEvents();
     if (event.target.closest("#export-diagnostics")) exportDiagnosticReport();
+    if (event.target.closest("#upload-diagnostics")) uploadDiagnosticReport();
     if (event.target.closest("#clear-diagnostics")) clearDiagnosticLog();
+    const deleteReport = event.target.closest("[data-delete-report]");
+    if (deleteReport) deleteUploadedReport(deleteReport.dataset.deleteReport);
     if (event.target.closest("#refresh-sync-status")) refreshSyncState();
     if (event.target.closest("#flush-outbox")) flushOutbox();
     if (event.target.closest("#queue-test-message")) queueTestMessage();
@@ -2611,7 +2838,13 @@ function bindEvents() {
   $("#crash-reporting")?.addEventListener("change", async (event) => {
     try {
       await invoke("set_crash_reporting_enabled", { enabled: event.target.checked });
-      showToast("Preference saved. No data is uploaded automatically.", "success");
+      updateCrashUploadState();
+      showToast(
+        event.target.checked
+          ? "Uploads allowed. Reports are only sent after you review and confirm."
+          : "Crash report uploads disabled.",
+        "success",
+      );
     } catch (error) {
       event.target.checked = !event.target.checked;
       showToast(error.message || "Could not save the preference", "error");
@@ -2860,10 +3093,13 @@ async function resetDemo() {
 }
 
 async function signOut() {
+  stopCloudEvents();
   await clearSession();
   state.session = null;
   updateAccountUi();
   renderSettings();
+  renderUploadedReports([]);
+  updateCrashUploadState();
   showToast("Signed out of Elyra Cloud");
 }
 
@@ -2889,6 +3125,7 @@ async function boot() {
   listen("elyra-update-progress", (event) => {
     if (event.payload) setUpdateProgress(event.payload);
   }).catch(() => {});
+  listen("elyra-cloud-event", handleCloudEvent).catch(() => {});
 
   try {
     await invoke("seed_demo_mailbox");
@@ -2913,8 +3150,21 @@ async function boot() {
   if (!state.session && !localStorage.getItem("elyra-onboarding-skipped")) {
     showAuthModal("register", { onboarding: true });
   }
+  startCloudEvents();
   refreshNotifications().catch(() => {});
-  window.setInterval(() => refreshNotifications().catch(() => {}), 30000);
+  // Live WebSocket updates are primary. This poll is the documented fallback
+  // when the desktop stream is unavailable (for example, a proxy without
+  // WebSocket support) and the only path in the browser preview.
+  window.setInterval(() => {
+    if (state.eventStreamConnected) {
+      // The server pings every 30 seconds and the native worker forwards that
+      // as `stream.alive`. A longer silence means a half-open socket, so fall
+      // back to polling until a fresh connection is reported.
+      if (Date.now() - state.eventStreamSeenAt < 75000) return;
+      state.eventStreamConnected = false;
+    }
+    refreshNotifications().catch(() => {});
+  }, 15000);
 }
 
 let lastBoundaryNotice = 0;

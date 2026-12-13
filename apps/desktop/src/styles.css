@@ -2339,6 +2339,43 @@ body[data-theme="oled"] .sender-avatar {
   color: var(--danger);
 }
 
+.crash-review-modal {
+  width: min(760px, 94vw);
+  max-height: min(86vh, 760px);
+  overflow: auto;
+}
+
+.crash-review-details {
+  margin: 12px 0 16px;
+}
+
+.crash-review-details summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.crash-review-details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.crash-review-details pre {
+  max-height: 320px;
+  margin: 10px 0 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 10.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .settings-footer {
   display: flex;
   align-items: center;
