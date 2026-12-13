@@ -945,3 +945,20 @@ for `main.js` and `tauri.js`. A full `cargo test -p tauri-app` link is not
 possible with GNU ld (`export ordinal too large` on the Tauri cdylib), so the
 desktop crate is verified with `cargo check`; the release workflow builds it
 with MSVC.
+
+[200 OK] Refreshed the architecture references for 0.5.1:
+
+Updated `ai.md` so the stack lists REST plus authenticated WebSocket live events
+instead of "WebSocket planned, not implemented", added `server/src/events.rs`
+and `server/src/reports.rs` to the project layout, bumped the layout/version
+references to 0.5.1, and extended the backend diagram with the live event
+stream, crash reports, and auth coverage for both REST and WebSocket. Rewrote
+the root `ARCHITECTURE.md` to document the cloud connection (REST endpoints,
+the `/v1/events/ws` Rust worker, event types, polling fallback), the
+consent-gated crash-report flow, the API storage boundary, and the required
+WebSocket proxy headers.
+
+Files changed: `ai.md`, `ARCHITECTURE.md`, `changes.md`.
+
+Validation: [OK] Markdown matches the implemented server and desktop behavior;
+no code changed.
