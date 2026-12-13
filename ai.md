@@ -23,18 +23,18 @@ Elyra connects multiple email providers such as Gmail, Proton Mail, Outlook, and
 ### Language u need to use in project 
 
 ## Desktop / app Rust + Tauri / fast, low RAM usage, good security baseline
-## UI / static HTML + CSS + JavaScript / the shipped 0.5.0 interface (React + TypeScript is the intended future direction, not implemented)
+## UI / static HTML + CSS + JavaScript / the shipped 0.5.1 interface (React + TypeScript is the intended future direction, not implemented)
 ## Backend / Rust / security , concurrency, productivity
 ## Crypto / Rust / memory safety + strange crypto-ecosystem
 ## Local DB / SQLite / local cache , index , settings 
-## API / REST (WebSocket is planned, not implemented) / syncronizating and real-time event's
+## API / REST + WebSocket (authenticated live events) / syncronizating and real-time event's
 ## Server DB / PostgreSQL / account , metadata , settings 
 ## Deployment / Docker / simple backend deployment
 ## Secret / OS Keychain , security storage / Tokens don't just sit in file
 
 ### Project Layout & Directory Structure
 
-This is the actual 0.5.0 layout. See [`docs/en/ARCHITECTURE.md`](docs/en/ARCHITECTURE.md)
+This is the actual 0.5.1 layout. See [`docs/en/ARCHITECTURE.md`](docs/en/ARCHITECTURE.md)
 for the full explanation. Documentation is available in English (`docs/en/`) and
 Ukrainian (`docs/ua/`); choose a language at [`docs/README.md`](docs/README.md).
 
@@ -67,6 +67,8 @@ Elyra (Repository Root)
 │   ├── src/database.rs           # PostgreSQL schema
 │   ├── src/sync.rs               # Sync cursors
 │   ├── src/users.rs              # User accounts
+│   ├── src/events.rs             # Per-user live event hub for WebSocket subscribers
+│   ├── src/reports.rs            # Consent-gated, server-redacted crash reports
 │   └── src/mailer.rs             # Optional SMTP relay
 ├── web/                          # Static marketing/download website
 ├── docs/                         # Documentation (two languages)
@@ -135,6 +137,8 @@ Elyra (Repository Root)
               │        Rust         │
               └──────────┬──────────┘
                          │
-             ┌───────────┼───────────┐
-             ▼           ▼           ▼
-        PostgreSQL    REST API    Argon2id/JWT
+        ┌────────────────┼────────────────┬────────────────┐
+        ▼                ▼                ▼                ▼
+   PostgreSQL        REST API        WebSocket        Argon2id/JWT
+   accounts,         sync, mail,     live events      auth for
+   metadata          crash reports   /v1/events/ws    REST + WS
