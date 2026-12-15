@@ -207,7 +207,7 @@ Version **0.5.0** is the current release line. Phase 1 (Shield, threat intellige
 
 In 0.5.0, errors are logged locally after redaction, advanced filters run entirely in SQLite, failed sends wait in a durable outbox, and destructive actions use keyboard-accessible confirmations. No diagnostic data is uploaded automatically.
 
-Gmail/Outlook OAuth with PKCE is available for desktop IMAP sync. Next up: SMTP XOAUTH2 for those accounts, scheduled background sync, WebSocket live updates, and mailbox encryption at rest. Flatpak packaging ships from the Linux release workflow as a checksummed bundle alongside the AppImage and `.deb`.
+Gmail/Outlook OAuth with PKCE is available for desktop IMAP and SMTP (XOAUTH2). Next up: scheduled background sync intervals, mailbox encryption at rest, and deeper provider API support. Flatpak packaging ships from the Linux release workflow as a checksummed bundle alongside the AppImage and `.deb`.
 
 Track work in [`task.md`](task.md), [`changes.md`](changes.md), and the local [`issues/`](issues/README.md) files; GitHub issue templates are in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
 

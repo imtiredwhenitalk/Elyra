@@ -163,9 +163,9 @@ To verify a self-hosted server after deployment, use the
 ## 6. Connect a mailbox
 
 Elyra 0.5.0 supports IMAP/SMTP accounts with TLS or STARTTLS. The desktop build
-also supports Gmail/Outlook IMAP sign-in with OAuth 2.0 Authorization Code +
-PKCE when a client ID is configured; SMTP still needs an app password or the
-Elyra relay. See [Provider OAuth](oauth.md).
+also supports Gmail/Outlook OAuth 2.0 Authorization Code + PKCE (IMAP sync and
+SMTP XOAUTH2) when a client ID is configured. If a provider or tenant blocks
+SMTP OAuth, use an app password or the Elyra relay. See [Provider OAuth](oauth.md).
 
 | Provider | Preset | Notes |
 | --- | --- | --- |

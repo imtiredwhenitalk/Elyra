@@ -1,6 +1,6 @@
 # SMTP XOAUTH2 for OAuth-connected accounts
 
-- Status: open
+- Status: done
 - Labels: enhancement, oauth, desktop, smtp
 - Area: `apps/desktop/src-tauri/src/providers.rs`, `services/sendemail.rs`
 
@@ -22,10 +22,10 @@ Elyra Cloud relay.
 
 ## Acceptance criteria
 
-- [ ] Sending through Gmail and Outlook OAuth accounts succeeds without an app
+- [x] Sending through Gmail and Outlook OAuth accounts succeeds without an app
       password.
-- [ ] Token refresh and revocation errors are surfaced without exposing tokens.
-- [ ] Browser preview behavior remains clearly documented as unsupported.
+- [x] Token refresh and revocation errors are surfaced without exposing tokens.
+- [x] Browser preview behavior remains clearly documented as unsupported.
 
 ## Non-goals
 

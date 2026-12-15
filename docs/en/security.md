@@ -73,8 +73,9 @@ add a second application-level encryption layer to keychain values.
 - App passwords and OAuth 2.0 Authorization Code + PKCE are supported for IMAP.
   OAuth uses an ephemeral loopback redirect, validates `state`, and keeps tokens
   out of the webview; see [Provider OAuth](oauth.md).
-- SMTP XOAUTH2 is not implemented; OAuth accounts still need an app password or
-  the Elyra relay for sending.
+- SMTP XOAUTH2 is implemented for Google/Microsoft OAuth accounts (access token
+  used only as SASL secret, never logged/returned to webview). If a provider or
+  tenant blocks SMTP OAuth, use an app password or the relay.
 
 ### Desktop ↔ Elyra server
 
@@ -373,7 +374,8 @@ These are documented so operators can make informed decisions:
    Add an invite code or admin approval before public exposure.
 2. **Unthrottled relay.** Add per-user rate limits, quotas, and monitoring before
    enabling the relay for untrusted users.
-3. **OAuth covers IMAP only.** SMTP XOAUTH2 remains an open follow-up.
+3. **SMTP XOAUTH2 for Google/Microsoft.** OAuth covers IMAP and SMTP XOAUTH2;
+   providers/tenants that block it still need the relay or an app password.
 4. **No server refresh tokens.** Server sessions expire; OAuth provider sessions refresh in the desktop app.
 5. **No password reset or email verification.**
 6. **Permissive CORS.** Restrict origins if the API is exposed directly.

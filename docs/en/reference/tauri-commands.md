@@ -767,8 +767,10 @@ for OAuth-only accounts until an app password is added. Returns:
 
 Tests unsaved settings. If `password` is blank and `id` is provided, the stored
 keychain password is used. Otherwise a password is required. `authMethod:
-"oauth2"` tests IMAP through the stored OAuth session for an existing account.
-Nothing is saved.
+"oauth2"` tests IMAP and SMTP through the stored OAuth session for an existing
+account (SMTP uses XOAUTH2 for Google/Microsoft). For an unsaved OAuth account
+that has not completed sign-in yet, the command reports provider readiness
+instead of a fake connection test. Nothing is saved.
 
 ### `sync_email_account`
 

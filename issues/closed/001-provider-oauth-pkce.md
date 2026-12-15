@@ -48,6 +48,6 @@ path.
 
 ## Follow-ups
 
-- `issues/open/003-oauth-smtp-xoauth2.md`
+- `issues/closed/003-oauth-smtp-xoauth2.md`
 - `issues/open/004-websocket-live-updates.md`
 - `issues/open/006-oauth-hardening.md`
