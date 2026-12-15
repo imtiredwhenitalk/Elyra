@@ -10,7 +10,7 @@
 * **Custom Elyra Domain Support** - display and manage `username@elyra.com` handles [200 OK: UI prototype]
 * **Local Database Storage (SQLite)** - Rust schema migration, WAL, foreign keys, secure deletion, settings [200 OK]
 * **Rust Mailbox Engine** - search, filters, stats, drafts, bulk actions, snooze, attachments, sent mail, export [200 OK]
-* **Email Provider Engine (IMAP/SMTP & API)** - SMTP outbound send [200 OK]; IMAP inbox sync for Gmail, Outlook, iCloud, Yahoo, Fastmail, Proton Bridge and custom servers [200 OK]; provider OAuth APIs with PKCE [200 OK: IMAP], SMTP XOAUTH2 [NEXT]
+* **Email Provider Engine (IMAP/SMTP & API)** - SMTP outbound send [200 OK]; IMAP inbox sync for Gmail, Outlook, iCloud, Yahoo, Fastmail, Proton Bridge and custom servers [200 OK]; provider OAuth APIs with PKCE [200 OK: IMAP + SMTP XOAUTH2]
 * **Crypto Engine & Key Management** - AES-256-GCM, fingerprints, tamper detection, Rust security lab [200 OK]
 * **OS Keychain Token Storage** - cloud sessions, IMAP passwords and provider OAuth token sets stored with `keyring-rs` in the Windows Credential Manager [200 OK]
 * **URL Threat Intelligence** - VirusTotal and Google Safe Browsing with user API keys, URL extraction, SQLite caching, throttling, and provider-failure handling [200 OK]

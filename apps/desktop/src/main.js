@@ -794,7 +794,7 @@ function renderComposeAccounts() {
   if (!select) return;
   const previous = select.value;
   const sendable = (state.accounts || []).filter(
-    (account) => account.smtpHost && account.authMethod !== "oauth2"
+    (account) => account.smtpHost && (account.authMethod !== "oauth2" || account.oauthConnected)
   );
   select.innerHTML = `<option value="">Environment SMTP</option>${sendable
     .map((account) => `<option value="${account.id}">${escapeHtml(account.email)}</option>`)
@@ -986,7 +986,7 @@ async function openAccountModal(accountId = null) {
       ${state.oauthProviders.length ? `
         <fieldset class="account-server oauth-panel">
           <legend>OAuth 2.0 sign-in (PKCE)</legend>
-          <p class="account-hint">Opens your browser, then stores refresh tokens in the OS keychain. OAuth secures IMAP sync; SMTP still needs an app password or the Elyra relay.</p>
+          <p class="account-hint">Opens your browser, then stores refresh tokens in the OS keychain. OAuth covers IMAP and SMTP XOAUTH2 (Google/Microsoft); if a provider rejects SMTP OAuth, use the Elyra relay or an app password.</p>
           <div class="oauth-actions">
             ${state.oauthProviders.map((provider) => `<button class="ghost-button" type="button" data-oauth-provider="${escapeHtml(provider.id)}">${icon("shield")} Sign in with ${escapeHtml(provider.label)}</button>`).join("")}
             ${oauthConnected ? `<button class="text-button danger-text" type="button" data-oauth-disconnect>Disconnect OAuth</button>` : ""}

@@ -7,14 +7,14 @@
 
 use chrono::{DateTime, Utc};
 use imap::types::Flag;
-use lettre::transport::smtp::authentication::Credentials;
+use lettre::transport::smtp::authentication::{Credentials, Mechanism};
 use lettre::SmtpTransport;
 use mail_parser::MessageParser;
 use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::{mailbox, secrets, shield, storage};
+use crate::{mailbox, oauth, secrets, shield, storage};
 
 type ImapSession = imap::Session<imap::Connection>;
 
@@ -104,6 +104,9 @@ pub(crate) struct SmtpConfig {
     pub password: String,
     pub from_email: String,
     pub from_name: String,
+    /// `XOAUTH2` sends this token as the SASL secret with the account address
+    /// as the authorization identity (RFC 7628). Password accounts use PLAIN.
+    pub oauth: bool,
 }
 
 const PROVIDERS: &[ProviderPreset] = &[
@@ -541,22 +544,26 @@ pub(crate) fn smtp_config(app: &AppHandle, account_id: i64) -> Result<SmtpConfig
     if account.smtp_host.trim().is_empty() {
         return Err("This account has no SMTP server configured".to_string());
     }
-    if account.auth_method == "oauth2" {
-        return Err(
-            "OAuth is enabled for IMAP only. Add an app password for SMTP, or send through the Elyra relay."
-                .to_string(),
-        );
-    }
-    let password = secrets::get_secret(&secrets::account_user(account_id))?
-        .ok_or_else(|| "No password is stored for this account".to_string())?;
+    let oauth = account.auth_method == "oauth2";
+    // OAuth identities are bound to the address the provider approved, not to
+    // the editable login name. Password accounts keep their own username.
+    let (username, password) = if oauth {
+        let token = crate::oauth::access_token(app, account_id)?;
+        (account.email.clone(), token)
+    } else {
+        let password = secrets::get_secret(&secrets::account_user(account_id))?
+            .ok_or_else(|| "No password is stored for this account".to_string())?;
+        (account.username, password)
+    };
     Ok(SmtpConfig {
         host: account.smtp_host,
         port: account.smtp_port,
         security: account.smtp_security,
-        username: account.username,
+        username,
         password,
         from_email: account.email,
         from_name: account.display_name,
+        oauth,
     })
 }
 
@@ -568,32 +575,61 @@ pub(crate) fn smtp_transport(config: &SmtpConfig) -> Result<SmtpTransport, Strin
         SmtpTransport::relay(&config.host)
     }
     .map_err(|error| format!("Could not initialize SMTP for {}: {error}", config.host))?;
-    Ok(builder.port(config.port).credentials(credentials).build())
+    let mut builder = builder.port(config.port).credentials(credentials);
+    if config.oauth {
+        builder = builder.authentication(vec![Mechanism::Xoauth2]);
+    }
+    Ok(builder.build())
 }
 
 /// Exercise the real SMTP transport (TLS/STARTTLS, EHLO and NOOP) instead of
 /// only opening a TCP socket, which produced false positives for any listening
-/// service on the configured port.
-fn smtp_ready(account: &EmailAccount, password: &str) -> Result<(), String> {
+/// service on the configured port. OAuth accounts use their current access
+/// token; a not-yet-saved account can only report provider readiness.
+fn smtp_ready(app: &AppHandle, account: &EmailAccount, password: &str) -> Result<String, String> {
     let host = account.smtp_host.trim();
     if host.is_empty() {
         return Err("SMTP is not configured".to_string());
     }
-    if account.auth_method == "oauth2" {
-        return Err("OAuth SMTP needs an app password or the Elyra relay".to_string());
+    let oauth = account.auth_method == "oauth2";
+    if oauth && account.id <= 0 {
+        oauth::smtp_readiness(&account.provider)?;
+        return Ok(format!(
+            "{} OAuth SMTP is configured; sign in before testing the server",
+            account.provider
+        ));
     }
-    let config = SmtpConfig {
-        host: host.to_string(),
-        port: account.smtp_port,
-        security: account.smtp_security.clone(),
-        username: account.username.clone(),
-        password: password.to_string(),
-        from_email: account.email.clone(),
-        from_name: account.display_name.clone(),
+    let config = if oauth {
+        // Tokens stay inside the transport credentials and are never echoed
+        // into account test details, errors, or the webview.
+        let token = oauth::access_token(app, account.id)
+            .map_err(|error| format!("OAuth SMTP token unavailable: {error}"))?;
+        SmtpConfig {
+            host: host.to_string(),
+            port: account.smtp_port,
+            security: account.smtp_security.clone(),
+            username: account.email.clone(),
+            password: token,
+            from_email: account.email.clone(),
+            from_name: account.display_name.clone(),
+            oauth: true,
+        }
+    } else {
+        SmtpConfig {
+            host: host.to_string(),
+            port: account.smtp_port,
+            security: account.smtp_security.clone(),
+            username: account.username.clone(),
+            password: password.to_string(),
+            from_email: account.email.clone(),
+            from_name: account.display_name.clone(),
+            oauth: false,
+        }
     };
+    let mechanism = if oauth { "OAuth XOAUTH2" } else { "password" };
     let transport = smtp_transport(&config)?;
     match transport.test_connection() {
-        Ok(true) => Ok(()),
+        Ok(true) => Ok(format!("SMTP server {host} accepted the {mechanism} login")),
         Ok(false) => Err(format!("SMTP server {host} rejected the connection")),
         Err(error) => Err(format!("SMTP connection to {host} failed: {error}")),
     }
@@ -623,9 +659,9 @@ fn test_settings(app: &AppHandle, account: &EmailAccount, password: &str) -> Acc
         }
     };
 
-    let smtp_ok = match smtp_ready(account, password) {
-        Ok(()) => {
-            detail.push("SMTP server accepted the connection".to_string());
+    let smtp_ok = match smtp_ready(app, account, password) {
+        Ok(message) => {
+            detail.push(message);
             true
         }
         Err(error) => {

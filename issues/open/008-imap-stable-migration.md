@@ -27,4 +27,4 @@ uses `nom` 7 and a boxed `imap::Connection`, but it is still a pre-release.
 
 ## Non-goals
 
-- No SMTP XOAUTH2 change; that remains `issues/open/003-oauth-smtp-xoauth2.md`.
+- No SMTP XOAUTH2 change; that remains `issues/closed/003-oauth-smtp-xoauth2.md`.

@@ -227,11 +227,13 @@ stores the tokens in the OS keychain under `oauth-account-<id>`. The account
 then shows **OAuth connected** and can sync INBOX through `AUTHENTICATE
 XOAUTH2`.
 
-OAuth covers IMAP sync only. A connected account still needs an app password or
-the Elyra relay for SMTP; the compose account picker hides OAuth-only accounts
-for direct SMTP sending. **Disconnect OAuth** removes the token and returns the
-account to password authentication. See [Provider OAuth](oauth.md) for setup,
-client ID variables, scopes, and troubleshooting.
+OAuth also covers SMTP sending via XOAUTH2 for Google and Microsoft accounts
+(`smtp.gmail.com:465` / `smtp.office365.com:587`). If a provider or tenant
+rejects SMTP OAuth, use the Elyra relay or an app password. After the Microsoft
+SMTP scope update, reconnect an existing Microsoft OAuth account so the new
+consent includes `SMTP.Send`. **Disconnect OAuth** removes the token and
+returns the account to password authentication. See [Provider OAuth](oauth.md)
+for setup, scopes, and limitations.
 
 ### Passwords and the keychain
 

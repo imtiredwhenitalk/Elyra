@@ -45,13 +45,13 @@ Protected against:
 Not yet protected against:
 
 - A compromised operating-system user or malware with access to the app data directory or the unlocked credential store.
-- Account takeover, OAuth token theft, or remote mailbox abuse. Provider OAuth uses Authorization Code + PKCE and keychain token storage. IMAP supports both app passwords and `AUTHENTICATE XOAUTH2` over TLS/STARTTLS; SMTP XOAUTH2 is still out of scope.
+- Account takeover, OAuth token theft, or remote mailbox abuse. Provider OAuth uses Authorization Code + PKCE and keychain token storage. IMAP and SMTP support both app passwords and `AUTHENTICATE XOAUTH2` over TLS/STARTTLS (for Microsoft the SMTP.Send scope is requested).
 - Full forensic tamper resistance. Local SQLite audit records are evidence for troubleshooting, not a trusted remote security log.
 
 ## Required controls before production
 
 1. Store account refresh tokens and encryption keys in the platform credential store (Windows Credential Manager, macOS Keychain, Linux Secret Service), never in SQLite, localStorage, URLs, or logs. Cloud sessions, IMAP passwords, and provider OAuth token sets are already keychain-backed.
-2. Add SMTP XOAUTH2 with token refresh and least-privilege SMTP scopes. The IMAP OAuth flow already uses PKCE, state validation, TLS certificate validation, and token refresh; IMAP/SMTP already require TLS or STARTTLS with certificate validation.
+2. Keep SMTP XOAUTH2 constrained to least-privilege scopes and refreshable tokens. IMAP/SMTP OAuth already uses PKCE, state validation, TLS/STARTTLS certificate validation, and token refresh; tokens stay in keychain and are never returned to the webview.
 3. Add authenticated database export/backup, secure deletion UX, lock-on-idle, and a recovery procedure.
 4. Add rate limiting and abuse controls to registration and the server mail relay before opening the service to the public.
 5. Add structured redaction tests and negative tests for every Tauri command boundary.
