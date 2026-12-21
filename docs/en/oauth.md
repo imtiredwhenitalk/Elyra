@@ -7,8 +7,9 @@ Elyra can sign in to Gmail and Outlook/Microsoft 365 with OAuth 2.0
 native desktop flow: Elyra opens the system browser, listens on a temporary
 loopback port, and never asks you to paste a client secret into the app.
 
-> **Scope.** OAuth authorizes **IMAP sync** through `AUTHENTICATE XOAUTH2`.
-> Outgoing SMTP still needs an app password or the Elyra relay. See
+> **Scope.** OAuth authorizes **IMAP sync** and **SMTP sending** through
+> `AUTHENTICATE XOAUTH2` (XOAUTH2 SASL). Google/Microsoft accounts no longer
+> need an app password for SMTP when the provider accepts SMTP XOAUTH2. See
 > [Limitations](#limitations).
 
 <a id="how-it-works"></a>
@@ -55,8 +56,8 @@ scopes:
 
 | Provider | Scopes |
 | :--- | :--- |
-| Google | `openid email profile https://mail.google.com/` |
-| Microsoft | `openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All` |
+| Google | `openid email profile https://mail.google.com/` (covers Gmail IMAP and SMTP XOAUTH2) |
+| Microsoft | `openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send` |
 
 <a id="platform-support"></a>
 ## Platform support
@@ -113,9 +114,11 @@ boundary.
 <a id="limitations"></a>
 ## Limitations
 
-- **SMTP.** `send_email` with an OAuth account returns a clear error. Use the
-  Elyra Cloud relay, or save an app password to switch the account back to
-  password authentication. Tracking issue: `issues/open/003-oauth-smtp-xoauth2.md`.
+- **SMTP XOAUTH2 coverage.** Google and Microsoft OAuth accounts can send
+  through SMTP XOAUTH2 (`smtp.gmail.com:465` / `smtp.office365.com:587`). If a
+  provider or tenant blocks SMTP OAuth, use the Elyra Cloud relay or an app
+  password. A previously connected Microsoft account must be reconnected after
+  the `SMTP.Send` scope was added.
 - **No Elyra Cloud OAuth provider.** Elyra Cloud still uses
   register/login with Argon2 passwords and JWT access tokens. OAuth here is
   only for third-party mail providers.
@@ -138,7 +141,7 @@ boundary.
 | "OAuth sign-in timed out" | Nothing reached the loopback listener within 5 minutes. Check that the browser can reach `127.0.0.1`. |
 | "The OAuth token endpoint returned HTTP …" | Wrong client ID, redirect URI, or PKCE verifier. Check the provider's client registration. |
 | "OAuth session expired. Reconnect this account." | No usable refresh token. Sign in again. |
-| IMAP works, SMTP fails | Expected: SMTP XOAUTH2 is not implemented. Use the Elyra relay, or save an app password to switch the account back to password authentication. |
+| IMAP works, SMTP fails | Reconnect OAuth so consent includes the SMTP scope (Microsoft needs `SMTP.Send`). If the provider/tenant blocks SMTP OAuth, use the Elyra relay or an app password. |
 
 <a id="related-pages"></a>
 ## Related pages

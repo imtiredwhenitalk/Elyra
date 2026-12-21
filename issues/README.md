@@ -7,6 +7,9 @@ under `issues/open/` are follow-ups. GitHub templates live in
 
 ## Closed
 
+- [003 - SMTP XOAUTH2 for OAuth-connected accounts](closed/003-oauth-smtp-xoauth2.md)
+
+
 - [001 — Provider OAuth with PKCE](closed/001-provider-oauth-pkce.md)
 - [002 — Concrete Rust/API correctness fixes](closed/002-rust-and-api-bug-fixes.md)
 - [005 — Full bilingual link and anchor audit](closed/005-full-bilingual-link-audit.md)

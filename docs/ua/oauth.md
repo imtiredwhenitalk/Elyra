@@ -7,9 +7,10 @@ Elyra може входити до Gmail та Outlook/Microsoft 365 через O
 робочого стола: Elyra відкриває системний браузер, слухає тимчасовий порт
 loopback і не просить вас вводити клієнтський секрет у застосунок.
 
-> **Обсяг.** OAuth надає дозвіл на **синхронізацію IMAP** через
-> `AUTHENTICATE XOAUTH2`. Для вихідного SMTP все ще потрібен пароль застосунку
-> або релей Elyra. Див. [Обмеження](#limitations).
+> **Обсяг.** OAuth надає дозвіл на **синхронізацію IMAP** і **надсилання SMTP** через
+> `AUTHENTICATE XOAUTH2` (SASL XOAUTH2). Для Google/Microsoft пароль застосунку
+> для SMTP більше не потрібен, якщо провайдер приймає SMTP XOAUTH2. Див.
+> [Обмеження](#limitations).
 
 <a id="how-it-works"></a>
 ## Як це працює
@@ -60,8 +61,8 @@ Microsoft дозволяють динамічний порт loopback для н�
 
 | Постачальник | Області |
 | :--- | :--- |
-| Google | `openid email profile https://mail.google.com/` |
-| Microsoft | `openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All` |
+| Google | `openid email profile https://mail.google.com/` (покриває IMAP і SMTP XOAUTH2) |
+| Microsoft | `openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send` |
 
 <a id="platform-support"></a>
 ## Підтримка платформ
@@ -120,10 +121,7 @@ Cloud. Ця таблиця є джерелом істини про те, які 
 <a id="limitations"></a>
 ## Обмеження
 
-- **SMTP.** `send_email` для облікового запису OAuth повертає зрозумілу помилку.
-  Використовуйте релей Elyra Cloud або збережіть пароль застосунку, щоб
-  перейти обліковий запис на автентифікацію за паролем.
-  Відстеження: `issues/open/003-oauth-smtp-xoauth2.md`.
+- **SMTP XOAUTH2.** Облікові записи Google/Microsoft з OAuth можуть надсилати пошту через SMTP XOAUTH2 (`smtp.gmail.com:465` / `smtp.office365.com:587`). Якщо провайдер або tenant блокує SMTP OAuth, використовуйте релей Elyra або пароль застосунку. Після додавання scope `SMTP.Send` для Microsoft існуючий підключений акаунт потрібно перепідключити.
 - **Немає OAuth-провайдера Elyra Cloud.** Elyra Cloud досі використовує
   реєстрацію/вхід із паролями Argon2 та JWT-токенами доступу. OAuth тут призначений
   лише для сторонніх поштових провайдерів.
@@ -146,7 +144,7 @@ Cloud. Ця таблиця є джерелом істини про те, які 
 | «OAuth sign-in timed out» | Протягом 5 хвилин нічого не досягло loopback-слухача. Перевірте, чи браузер може звертатися до `127.0.0.1`. |
 | «The OAuth token endpoint returned HTTP …» | Неправильний ідентифікатор клієнта, URI перенаправлення або верифікатор PKCE. Перевірте реєстрацію клієнта у постачальника. |
 | «OAuth session expired. Reconnect this account.» | Немає придатного токена оновлення. Увійдіть ще раз. |
-| IMAP працює, SMTP — ні | Це очікувано: SMTP XOAUTH2 не реалізовано. Скористайтеся релеєм Elyra або збережіть пароль застосунку, щоб перейти обліковий запис на автентифікацію за паролем. |
+| IMAP працює, SMTP — ні | Перепідключіть OAuth, щоб згода включала SMTP-scope (для Microsoft потрібен `SMTP.Send`). Якщо провайдер/tenant блокує SMTP OAuth, використовуйте релей Elyra або пароль застосунку. |
 
 <a id="related-pages"></a>
 ## Пов'язані сторінки

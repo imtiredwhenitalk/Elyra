@@ -67,5 +67,5 @@ should be tracked explicitly:
 
 ## Non-goals
 
-- No SMTP XOAUTH2 here; that remains `issues/open/003-oauth-smtp-xoauth2.md`.
+- No SMTP XOAUTH2 here; that remains `issues/closed/003-oauth-smtp-xoauth2.md`.
 - No change to Elyra Cloud authentication (Argon2 + JWT).

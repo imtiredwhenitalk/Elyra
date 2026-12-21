@@ -57,6 +57,8 @@ const PROVIDERS: &[OAuthProvider] = &[
         authorize_url: "https://accounts.google.com/o/oauth2/v2/auth",
         token_url: "https://oauth2.googleapis.com/token",
         revoke_url: Some("https://oauth2.googleapis.com/revoke"),
+        // `https://mail.google.com/` is the full Gmail scope approved for
+        // both IMAP and SMTP XOAUTH2 (Gmail's IMAP/SMTP OAuth protocol).
         scopes: "openid email profile https://mail.google.com/",
         client_id_var: "ELYRA_GOOGLE_CLIENT_ID",
         docs_url: "https://developers.google.com/identity/protocols/oauth2/native-app",
@@ -69,8 +71,10 @@ const PROVIDERS: &[OAuthProvider] = &[
         authorize_url: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
         token_url: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
         revoke_url: None,
+        // SMTP.Send is the documented Exchange Online scope for SMTP AUTH
+        // XOAUTH2; IMAP.AccessAsUser.All alone cannot authorize sending.
         scopes:
-            "openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All",
+            "openid profile email offline_access https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
         client_id_var: "ELYRA_MICROSOFT_CLIENT_ID",
         docs_url:
             "https://learn.microsoft.com/azure/active-directory/develop/v2-oauth2-auth-code-flow",
@@ -785,6 +789,26 @@ pub fn oauth_revoke(app: AppHandle, account_id: i64) -> Result<OAuthSessionView,
         view.needs_attention = true;
     }
     Ok(view)
+}
+
+/// Report whether a provider can send through SMTP XOAUTH2 without a stored
+/// keychain session. Used when the account form tests a not-yet-saved account;
+/// it never returns tokens or contacts the network.
+pub(crate) fn smtp_readiness(provider: &str) -> Result<(), String> {
+    let provider = preset(provider)?;
+    if provider.id != GOOGLE && provider.id != MICROSOFT {
+        return Err(format!(
+            "{} cannot send with OAuth SMTP; use an app password",
+            provider.label
+        ));
+    }
+    if build_client_id(provider.id).is_none() {
+        return Err(format!(
+            "{} OAuth SMTP needs {}. Sign in first to test this account.",
+            provider.label, provider.client_id_var
+        ));
+    }
+    Ok(())
 }
 
 /// Resolve a usable access token for IMAP/SMTP, refreshing it when needed.
