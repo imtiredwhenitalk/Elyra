@@ -223,7 +223,7 @@ function renderSyncStatus(status) {
   if (summary && status) {
     summary.textContent = status.offline_mode
       ? "Work offline is on. Queued messages stay on this device."
-      : `${status.queued || 0} queued В· ${status.failed || 0} retrying В· ${status.blocked || 0} blocked В· ${status.accounts || 0} account${status.accounts === 1 ? "" : "s"}`;
+      : `${status.queued || 0} queued · ${status.failed || 0} retrying · ${status.blocked || 0} blocked · ${status.accounts || 0} account${status.accounts === 1 ? "" : "s"}`;
   }
   const offline = $("#offline-mode");
   if (offline && status) offline.checked = Boolean(status.offline_mode);
@@ -241,7 +241,7 @@ function renderOutbox(entries) {
     <div class="outbox-entry">
       <b>${escapeHtml(entry.recipient)}</b>
       <span>${escapeHtml(entry.subject || "(no subject)")}</span>
-      <small>${escapeHtml(entry.status)} В· ${Number(entry.attempts || 0)} attempt${Number(entry.attempts || 0) === 1 ? "" : "s"}</small>
+      <small>${escapeHtml(entry.status)} · ${Number(entry.attempts || 0)} attempt${Number(entry.attempts || 0) === 1 ? "" : "s"}</small>
       ${entry.last_error ? `<small title="${escapeHtml(entry.last_error)}">Retry error</small>` : ""}
       <button class="text-button" type="button" data-outbox-retry="${entry.id}">Retry</button>
       <button class="text-button danger-text" type="button" data-outbox-discard="${entry.id}">Discard</button>
@@ -555,7 +555,7 @@ function renderReputationCard(host, reputation, id) {
 async function renderSenderReputation(viewer, id) {
   const host = viewer.querySelector("#sender-reputation");
   if (!host) return;
-  host.innerHTML = `<div class="reputation-card loading">${icon("shield")} Checking sender domain reputationвЂ¦</div>`;
+  host.innerHTML = `<div class="reputation-card loading">${icon("shield")} Checking sender domain reputation…</div>`;
   try {
     renderReputationCard(host, await getSenderReputation(id), id);
   } catch (error) {
@@ -588,7 +588,7 @@ function threatBanner(security) {
 async function renderMessageShield(viewer, id) {
   const host = viewer.querySelector("#message-shield");
   if (!host) return;
-  host.innerHTML = `<div class="threat-banner checking">${icon("shield")}<div><b>Elyra Shield is checking this messageвЂ¦</b><span>Local signals first, then your connected threat providers.</span></div></div>`;
+  host.innerHTML = `<div class="threat-banner checking">${icon("shield")}<div><b>Elyra Shield is checking this message…</b><span>Local signals first, then your connected threat providers.</span></div></div>`;
   try {
     const security = await analyzeMessage(id, false);
     host.innerHTML = threatBanner(security);
@@ -980,7 +980,7 @@ async function openAccountModal(accountId = null) {
       </div>
       <input type="hidden" name="authMethod" value="${oauthConnected ? "oauth2" : "password"}" />
       <label>Password
-        <input name="password" type="password" autocomplete="current-password" placeholder="${oauthConnected ? "OAuth connected вЂ” leave blank to keep IMAP OAuth" : account?.hasPassword ? "Stored in the OS keychain вЂ” leave blank to keep" : "IMAP / app password"}" />
+        <input name="password" type="password" autocomplete="current-password" placeholder="${oauthConnected ? "OAuth connected — leave blank to keep IMAP OAuth" : account?.hasPassword ? "Stored in the OS keychain — leave blank to keep" : "IMAP / app password"}" />
       </label>
       <p class="account-hint" data-account-hint></p>
       ${state.oauthProviders.length ? `
@@ -991,7 +991,7 @@ async function openAccountModal(accountId = null) {
             ${state.oauthProviders.map((provider) => `<button class="ghost-button" type="button" data-oauth-provider="${escapeHtml(provider.id)}">${icon("shield")} Sign in with ${escapeHtml(provider.label)}</button>`).join("")}
             ${oauthConnected ? `<button class="text-button danger-text" type="button" data-oauth-disconnect>Disconnect OAuth</button>` : ""}
           </div>
-          <p class="oauth-status" data-oauth-status>${oauthConnected ? `Connected${oauthStatus?.expiresAt ? ` В· expires ${escapeHtml(String(oauthStatus.expiresAt).slice(0, 16).replace("T", " "))}` : ""}` : "Not connected"}</p>
+          <p class="oauth-status" data-oauth-status>${oauthConnected ? `Connected${oauthStatus?.expiresAt ? ` · expires ${escapeHtml(String(oauthStatus.expiresAt).slice(0, 16).replace("T", " "))}` : ""}` : "Not connected"}</p>
         </fieldset>
       ` : ""}
 
@@ -1053,7 +1053,7 @@ async function openAccountModal(accountId = null) {
       }
       error.textContent = "";
       button.disabled = true;
-      if (status) status.textContent = "Waiting for the browser sign-inвЂ¦";
+      if (status) status.textContent = "Waiting for the browser sign-in…";
       try {
         await invoke("oauth_start", { provider: button.dataset.oauthProvider, email });
         modal.remove();
@@ -1088,12 +1088,12 @@ async function openAccountModal(accountId = null) {
     const result = modal.querySelector("[data-test-result]");
     const error = modal.querySelector("[data-error]");
     button.disabled = true;
-    result.textContent = "Testing IMAP and SMTPвЂ¦";
+    result.textContent = "Testing IMAP and SMTP…";
     result.className = "test-result";
     error.textContent = "";
     try {
       const outcome = await invoke("test_email_settings", { account: accountInputFromForm(form) });
-      result.textContent = `${outcome.imapOk ? "IMAP ready" : "IMAP failed"} В· ${outcome.smtpOk ? "SMTP ready" : "SMTP failed"} вЂ” ${outcome.detail}`;
+      result.textContent = `${outcome.imapOk ? "IMAP ready" : "IMAP failed"} · ${outcome.smtpOk ? "SMTP ready" : "SMTP failed"} — ${outcome.detail}`;
       result.classList.add(outcome.imapOk && outcome.smtpOk ? "success" : "error");
     } catch (testError) {
       result.textContent = testError.message || "Connection test failed";
@@ -1242,11 +1242,11 @@ function updateHeader() {
   $("#view-title").textContent = title;
   const subtitle = $("#view-subtitle");
   if (!page) {
-    subtitle.textContent = "Loading local mailboxвЂ¦";
+    subtitle.textContent = "Loading local mailbox…";
   } else if (state.query) {
-    subtitle.textContent = `${page.total} result${page.total === 1 ? "" : "s"} for вЂњ${state.query}вЂќ`;
+    subtitle.textContent = `${page.total} result${page.total === 1 ? "" : "s"} for “${state.query}”`;
   } else {
-    subtitle.textContent = `${page.total} message${page.total === 1 ? "" : "s"} В· ${page.unread} unread В· ${formatSync(state.stats?.last_sync_at)}`;
+    subtitle.textContent = `${page.total} message${page.total === 1 ? "" : "s"} · ${page.unread} unread · ${formatSync(state.stats?.last_sync_at)}`;
   }
   const selectAll = $("#select-all");
   if (selectAll) {
@@ -1520,7 +1520,7 @@ function renderProfile() {
 async function renderDiagnostics() {
   const grid = $("#diagnostics-grid");
   if (!grid) return;
-  grid.innerHTML = `<div class="diag-line">Loading Rust diagnosticsвЂ¦</div>`;
+  grid.innerHTML = `<div class="diag-line">Loading Rust diagnostics…</div>`;
   try {
     const info = await invoke("get_app_diagnostics");
     state.diagnostics = info;
@@ -1573,8 +1573,8 @@ function renderSettings() {
   const authState = $("#settings-auth-state");
   if (authState) {
     authState.innerHTML = state.session
-      ? `<span class="status-dot online"></span> Signed in as ${escapeHtml(state.session.user.displayName)}${state.cloudMailRelay ? " В· mail relay ready" : ""}`
-      : `<span class="status-dot"></span> Local-only вЂ” connect Elyra Cloud for notifications and server mail relay`;
+      ? `<span class="status-dot online"></span> Signed in as ${escapeHtml(state.session.user.displayName)}${state.cloudMailRelay ? " · mail relay ready" : ""}`
+      : `<span class="status-dot"></span> Local-only — connect Elyra Cloud for notifications and server mail relay`;
   }
   renderDiagnostics();
   renderUpdates();
@@ -1606,11 +1606,11 @@ function setUpdateProgress(payload) {
   }
   panel.hidden = false;
   const labels = {
-    checking: "Checking the signed release feedвЂ¦",
-    preparing: "Preparing updateвЂ¦",
-    downloading: "Downloading signed installerвЂ¦",
+    checking: "Checking the signed release feed…",
+    preparing: "Preparing update…",
+    downloading: "Downloading signed installer…",
     verified: "Installer signature verified",
-    installing: "Installing updateвЂ¦",
+    installing: "Installing update…",
     error: "Update stopped safely",
   };
   const label = $("#update-progress-label");
@@ -1619,7 +1619,7 @@ function setUpdateProgress(payload) {
   const bytes = $("#update-progress-bytes");
   const value = Number(payload.percent);
   const safePercent = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
-  if (label) label.textContent = labels[payload.stage] || "WorkingвЂ¦";
+  if (label) label.textContent = labels[payload.stage] || "Working…";
   if (percent) percent.textContent = `${Math.round(safePercent)}%`;
   if (bar) bar.style.width = `${safePercent}%`;
   if (bytes) {
@@ -1676,7 +1676,7 @@ function renderUpdates() {
     badge.textContent = labels[status.status] || status.status;
     badge.className = `update-badge ${escapeHtml(status.status)}`;
   }
-  if (latest) latest.textContent = status.latestVersion || "вЂ”";
+  if (latest) latest.textContent = status.latestVersion || "—";
   if (checked) checked.textContent = formatUpdateTime(status.checkedAt);
   if (target) target.textContent = status.target || (isDesktopRuntime() ? "Windows x64" : "Browser preview");
   if (summary) {
@@ -1811,7 +1811,7 @@ function renderSenderRules() {
           <div class="sender-rule-card">
             <div class="sender-rule-copy">
               <b>${escapeHtml(rule.value)}</b>
-              <small>${senderRuleScopeLabel(rule)}${rule.note ? ` В· ${escapeHtml(rule.note)}` : ""}</small>
+              <small>${senderRuleScopeLabel(rule)}${rule.note ? ` · ${escapeHtml(rule.note)}` : ""}</small>
             </div>
             <button class="icon-button" type="button" data-delete-sender-rule="${rule.id}" aria-label="Delete rule for ${escapeHtml(rule.value)}">${icon("x")}</button>
           </div>
@@ -1872,7 +1872,7 @@ async function applySenderRules({ quiet = false } = {}) {
     await loadMailbox({ keepSelection: true });
     if (!quiet) {
       showToast(blocked
-        ? `Rules applied В· ${blocked} message${blocked === 1 ? "" : "s"} blocked`
+        ? `Rules applied · ${blocked} message${blocked === 1 ? "" : "s"} blocked`
         : "Sender rules applied", "success");
     }
   } catch (error) {
@@ -2208,7 +2208,7 @@ function openComposer(initial = {}) {
         return;
       }
       submit.disabled = true;
-      submit.innerHTML = `${icon("refresh")} SendingвЂ¦`;
+      submit.innerHTML = `${icon("refresh")} Sending…`;
       try {
         await invoke("send_email", {
           to: data.get("to"),
@@ -2274,7 +2274,7 @@ function attachmentCard(attachment) {
   const kind = ATTACHMENT_KIND_LABELS[attachment.kind] || ATTACHMENT_KIND_LABELS.other;
   const reasons = (attachment.reasons || []).map((reason) => `<li>${escapeHtml(reason)}</li>`).join("");
   const detected = attachment.detected_mime && attachment.detected_mime !== attachment.mime_type
-    ? `${attachment.detected_mime} В· declared ${attachment.mime_type}`
+    ? `${attachment.detected_mime} · declared ${attachment.mime_type}`
     : attachment.mime_type;
   const source = ATTACHMENT_SOURCE_LABELS[attachment.scan_source];
   return `
@@ -2286,7 +2286,7 @@ function attachmentCard(attachment) {
           <span class="attachment-risk ${risk}">${icon(risk === "safe" ? "shield" : "alert")} ${ATTACHMENT_RISK_LABELS[risk]}</span>
           <span class="attachment-kind">${escapeHtml(kind)}</span>
         </div>
-        <small>${escapeHtml(detected)} В· ${formatBytes(attachment.size_bytes)}${source ? ` В· ${escapeHtml(source)}` : ""}</small>
+        <small>${escapeHtml(detected)} · ${formatBytes(attachment.size_bytes)}${source ? ` · ${escapeHtml(source)}` : ""}</small>
         ${reasons ? `<ul class="attachment-reasons">${reasons}</ul>` : ""}
         ${attachment.content_available ? "" : `<small class="attachment-note">Content is not stored locally, so only metadata was checked.</small>`}
       </div>
@@ -2304,7 +2304,7 @@ async function downloadAttachment(attachment) {
   if (risk === "malicious" || risk === "suspicious") {
     const confirmed = await confirmAction({
       title: "Download flagged attachment?",
-      message: `вЂњ${attachment.name}вЂќ is marked ${risk}. Download it only if you trust the source.`,
+      message: `“${attachment.name}” is marked ${risk}. Download it only if you trust the source.`,
       confirmLabel: "Download anyway",
       destructive: true,
     });
@@ -2497,7 +2497,7 @@ async function openMessage(id) {
       if (!attachment) return;
       const confirmed = await confirmAction({
         title: "Upload to VirusTotal?",
-        message: `This sends вЂњ${attachment.name}вЂќ to a third party. Only continue if you trust the service and have permission to share this file.`,
+        message: `This sends “${attachment.name}” to a third party. Only continue if you trust the service and have permission to share this file.`,
         confirmLabel: "Upload file",
         destructive: true,
       });
@@ -2820,7 +2820,7 @@ function bindEvents() {
   $("#offline-mode")?.addEventListener("change", async (event) => {
     try {
       renderSyncStatus(await invoke("set_offline_mode", { enabled: event.target.checked }));
-      showToast(event.target.checked ? "Work offline enabled" : "Back online вЂ” send queued mail when ready", "success");
+      showToast(event.target.checked ? "Work offline enabled" : "Back online — send queued mail when ready", "success");
     } catch (error) {
       event.target.checked = !event.target.checked;
       showToast(error.message || "Could not change offline mode", "error");
