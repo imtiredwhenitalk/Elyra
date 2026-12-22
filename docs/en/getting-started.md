@@ -92,7 +92,7 @@ Useful commands and flags:
 | `Elyra-Launcher-x64.exe --msi <path>` | Install a local MSI instead of downloading |
 | `Elyra-Launcher-x64.exe --url <url>` | Download from a custom HTTPS URL |
 | `Elyra-Launcher-x64.exe --sha256 <digest>` | Require a specific checksum |
-| `Elyra-Launcher-x64.exe --require-checksum` | Refuse to install when no checksum is published |
+| `Elyra-Launcher-x64.exe --allow-missing-checksum` | Skip checksum verification (unsafe) |
 | `Elyra-Launcher-x64.exe --retries <n>` | Download attempts, 0–10 (default: 3) |
 | `Elyra-Launcher-x64.exe --download-only` | Alias for the download command |
 | `Elyra-Launcher-x64.exe --dry-run` | Validate and report without changing anything |
@@ -106,10 +106,10 @@ Useful commands and flags:
 The launcher writes downloads to `%TEMP%\elyra-installer\` and keeps an MSI
 install log there at `install.log`. When installing from a URL, it tries to
 fetch `<url>.sha256` automatically before downloading, so a bad mirror is
-rejected early. If no checksum is published, it prints the computed hash and
-relies on the MSI signature and Windows Installer validation; pass
-`--require-checksum` to make a checksum mandatory. Downloads are HTTPS-only by
-default; `--allow-insecure-http` is for trusted local or isolated mirrors.
+rejected early. A published checksum is required by default; missing digests
+are refused. Use `--allow-missing-checksum` only for a trusted mirror without a
+sidecar. Downloads are HTTPS-only by default; `--allow-insecure-http` is for
+trusted local or isolated mirrors.
 
 ## 4. First launch
 

@@ -31,7 +31,6 @@ web (Nginx)
 | `web` | `web/Dockerfile` (Nginx 1.27 Alpine) | `WEB_PORT` (default 8080) | Website and API proxy |
 | `api` | `server/Dockerfile` (Rust + Debian slim) | No | Auth, users, sync, notifications, relay |
 | `postgres` | `postgres:16-alpine` | No | Durable server data |
-| `redis` | `redis:7-alpine` | No | Reserved; not used by the server yet |
 | `caddy` | `caddy:2-alpine`, `tls` profile | 80/443 | TLS termination and HSTS |
 
 Compose file: `infrastructure/deployment/docker-compose.prod.yml`.
@@ -49,7 +48,7 @@ Autoconfiguration: `infrastructure/deployment/setup.sh` (see
 - 1–2 vCPU and 1–2 GB RAM is enough for a small deployment.
 - Ports 80 and 443 open if you use Caddy.
 
-Do not publish PostgreSQL (5432), Redis (6379), or the API (8787).
+Do not publish PostgreSQL (5432) or the API (8787).
 
 ## Quick start without HTTPS
 
@@ -66,7 +65,7 @@ Edit `.env.prod`:
 
 ```env
 POSTGRES_PASSWORD=<long-random-value>
-REDIS_PASSWORD=<different-long-random-value>
+ELYRA_CORS_ORIGINS=https://mail.example.com
 ELYRA_JWT_SECRET=<at-least-32-random-characters>
 WEB_BIND=0.0.0.0
 WEB_PORT=8080
@@ -257,7 +256,7 @@ JWT secret change invalidates all sessions.
 ## Hardening checklist
 
 - [ ] Firewall allows only SSH, HTTP, and HTTPS.
-- [ ] `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, and `ELYRA_JWT_SECRET` are unique.
+- [ ] `POSTGRES_PASSWORD` and `ELYRA_JWT_SECRET` are unique.
 - [ ] `.env.prod` is mode `600` and never committed.
 - [ ] PostgreSQL, Redis, and the API are not published.
 - [ ] `WEB_BIND=127.0.0.1` when Caddy is enabled.

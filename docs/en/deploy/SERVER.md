@@ -69,7 +69,6 @@ Required values:
 | Variable | Purpose |
 | --- | --- |
 | `POSTGRES_PASSWORD` | PostgreSQL password |
-| `REDIS_PASSWORD` | Redis password |
 | `ELYRA_JWT_SECRET` | JWT signing key, at least 32 characters |
 | `WEB_BIND` | `127.0.0.1` with Caddy, `0.0.0.0` without |
 | `WEB_PORT` | Host port for the website, default `8080` |

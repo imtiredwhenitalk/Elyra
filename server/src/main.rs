@@ -9,7 +9,7 @@ mod users;
 
 use std::{env, net::SocketAddr, sync::Arc};
 
-use api::router;
+use api::{router, RateLimiter};
 use auth::AuthService;
 use database::Database;
 use events::EventHub;
@@ -25,6 +25,7 @@ pub struct AppState {
     pub sync: SyncService,
     pub mail: MailService,
     pub events: EventHub,
+    pub limiter: RateLimiter,
 }
 
 #[tokio::main]
@@ -45,15 +46,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         sync: SyncService::new(database.clone()),
         mail: MailService::from_env()?,
         events: EventHub::new(),
+        limiter: RateLimiter::default(),
     });
     let address: SocketAddr = env::var("ELYRA_SERVER_ADDR")
         .unwrap_or_else(|_| "127.0.0.1:8787".into())
         .parse()?;
     let listener = tokio::net::TcpListener::bind(address).await?;
     tracing::info!(%address, "Elyra server listening");
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        router(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 

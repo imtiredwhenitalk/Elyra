@@ -70,7 +70,6 @@ openssl rand -hex 32
 | Змінна | Призначення |
 | --- | --- |
 | `POSTGRES_PASSWORD` | Пароль PostgreSQL |
-| `REDIS_PASSWORD` | Пароль Redis |
 | `ELYRA_JWT_SECRET` | Ключ підпису JWT, не менше 32 символів |
 | `WEB_BIND` | `127.0.0.1` з Caddy, `0.0.0.0` без нього |
 | `WEB_PORT` | Порт хоста для вебсайту, типово `8080` |

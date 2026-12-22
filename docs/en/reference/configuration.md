@@ -171,7 +171,7 @@ Set in `infrastructure/deployment/.env.prod` (copy from `.env.prod.example`).
 | `POSTGRES_DB` | No | `elyra` | Database name |
 | `POSTGRES_USER` | No | `elyra` | Database user |
 | `POSTGRES_PASSWORD` | Yes | — | Compose fails if missing |
-| `REDIS_PASSWORD` | Yes | — | Compose fails if missing; Redis requires auth |
+| `ELYRA_CORS_ORIGINS` | No | empty | Comma-separated browser origins allowed by the API |
 | `ELYRA_JWT_SECRET` | Yes | — | At least 32 characters |
 | `ELYRA_ACCESS_TOKEN_TTL_HOURS` | No | `24` | JWT lifetime; now forwarded to the API container |
 | `WEB_BIND` | No | `0.0.0.0` | Use `127.0.0.1` with Caddy |
@@ -227,7 +227,7 @@ Set in `infrastructure/docker/.env` (copy from `.env.example`).
 | `ELYRA_DOWNLOAD_URL` | `https://github.com/imtiredwhenitalk/Elyra/releases/latest/download/Elyra-latest-x64.msi` | MSI URL when `--url` is not passed |
 | `ELYRA_MSI_SHA256` | unset | Expected checksum when `--sha256` is not passed |
 
-The launcher also accepts `--url`, `--sha256`, `--require-checksum`, `--retries`,
+The launcher also accepts `--url`, `--sha256`, `--allow-missing-checksum`, `--retries`,
 `--msi`, `--download-only`, `--dry-run`, `--silent`, `--no-launch`, `--cleanup`,
 `--allow-insecure-http`, and the uninstall flags `--remove-data`,
 `--backup-data`, and `--product-code`. See

@@ -1,9 +1,13 @@
 use axum::{
     extract::{
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
-        Path, Query, State,
+        ConnectInfo, Path, Query, Request, State,
     },
-    http::{header::AUTHORIZATION, HeaderMap, StatusCode},
+    http::{
+        header::{AUTHORIZATION, CONTENT_TYPE},
+        HeaderMap, HeaderValue, Method, StatusCode,
+    },
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{delete, get, patch, post},
     Json, Router,
@@ -11,10 +15,16 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::env;
+use std::net::SocketAddr;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
-use tower_http::{cors::CorsLayer, trace::TraceLayer};
+use tower_http::{
+    cors::{AllowOrigin, CorsLayer},
+    trace::TraceLayer,
+};
 use uuid::Uuid;
 
 use crate::{
@@ -34,11 +44,93 @@ const HEARTBEAT: Duration = Duration::from_secs(30);
 /// Largest frame a subscriber may send. The stream is server-push only.
 const MAX_WS_MESSAGE: usize = 64 * 1024;
 
+/// Per-process counters keyed by client IP or authenticated user id.
+#[derive(Clone, Default)]
+pub struct RateLimiter {
+    hits: Arc<Mutex<HashMap<String, Vec<Instant>>>>,
+}
+
+impl RateLimiter {
+    fn allow(&self, key: String, limit: usize, window: Duration) -> bool {
+        let now = Instant::now();
+        let mut hits = self.hits.lock().expect("rate limiter poisoned");
+        hits.retain(|_, times| {
+            times.retain(|time| now.duration_since(*time) < window);
+            !times.is_empty()
+        });
+        let times = hits.entry(key).or_default();
+        if times.len() >= limit {
+            false
+        } else {
+            times.push(now);
+            true
+        }
+    }
+}
+
+async fn limit_ip(
+    State(state): State<Arc<AppState>>,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if !state
+        .limiter
+        .allow(address.ip().to_string(), 10, Duration::from_secs(60))
+    {
+        return ApiError::RateLimited.into_response();
+    }
+    next.run(request).await
+}
+
+async fn limit_mail(State(state): State<Arc<AppState>>, request: Request, next: Next) -> Response {
+    let user = {
+        let token = bearer_token(request.headers());
+        token.ok().and_then(|token| state.auth.verify(token).ok())
+    };
+    if let Some(user_id) = user {
+        if !state
+            .limiter
+            .allow(format!("mail:{user_id}"), 20, Duration::from_secs(60))
+        {
+            return ApiError::RateLimited.into_response();
+        }
+    }
+    next.run(request).await
+}
+
+fn cors_layer() -> CorsLayer {
+    let origins: Vec<HeaderValue> = env::var("ELYRA_CORS_ORIGINS")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty() && *origin != "*")
+        .filter_map(|origin| HeaderValue::from_str(origin).ok())
+        .collect();
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE])
+}
+
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", get(health))
-        .route("/v1/auth/register", post(register))
-        .route("/v1/auth/login", post(login))
+        .route(
+            "/v1/auth/register",
+            post(register).layer(middleware::from_fn_with_state(state.clone(), limit_ip)),
+        )
+        .route(
+            "/v1/auth/login",
+            post(login).layer(middleware::from_fn_with_state(state.clone(), limit_ip)),
+        )
         .route("/v1/users/me", get(me))
         .route("/v1/sync/cursor", get(sync_cursor).put(update_cursor))
         .route(
@@ -47,12 +139,15 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/v1/notifications/:id/read", patch(mark_notification_read))
         .route("/v1/mail/status", get(mail_status))
-        .route("/v1/mail/send", post(send_mail))
+        .route(
+            "/v1/mail/send",
+            post(send_mail).layer(middleware::from_fn_with_state(state.clone(), limit_mail)),
+        )
         .route("/v1/reports", get(list_reports).post(create_report))
         .route("/v1/reports/:id", delete(delete_report))
         .route("/v1/events/ws", get(events_socket))
         .with_state(state)
-        .layer(CorsLayer::permissive())
+        .layer(cors_layer())
         .layer(TraceLayer::new_for_http())
 }
 
@@ -72,8 +167,24 @@ impl Credentials {
     /// Email addresses are identities, so casing and surrounding whitespace
     /// must not create a second account or change how a user signs in.
     fn normalized_email(&self) -> String {
-        self.email.trim().to_ascii_lowercase()
+        normalize_email(&self.email)
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct LoginInput {
+    email: String,
+    password: String,
+}
+
+impl LoginInput {
+    fn normalized_email(&self) -> String {
+        normalize_email(&self.email)
+    }
+}
+
+fn normalize_email(email: &str) -> String {
+    email.trim().to_ascii_lowercase()
 }
 
 fn default_display_name() -> String {
@@ -93,32 +204,30 @@ async fn register(
 ) -> Result<Json<SessionResponse>, ApiError> {
     validate_credentials(&input)?;
     let email = input.normalized_email();
-    if state
-        .users
-        .find_by_email(&email)
-        .await
-        .map_err(ApiError::Database)?
-        .is_some()
-    {
-        return Err(ApiError::Conflict("email is already registered".into()));
-    }
     let hash = state
         .auth
         .hash_password(&input.password)
         .map_err(ApiError::Auth)?;
+    // The unique index is the authority: a pre-check races with another signup.
     let user = state
         .users
         .create(&email, &input.display_name, &hash)
         .await
-        .map_err(ApiError::Database)?;
+        .map_err(|error| {
+            if is_unique_violation(&error) {
+                ApiError::Conflict("email is already registered".into())
+            } else {
+                ApiError::Database(error)
+            }
+        })?;
     session_response(&state, user)
 }
 
 async fn login(
     State(state): State<Arc<AppState>>,
-    Json(input): Json<Credentials>,
+    Json(input): Json<LoginInput>,
 ) -> Result<Json<SessionResponse>, ApiError> {
-    validate_credentials(&input)?;
+    validate_login(&input)?;
     let email = input.normalized_email();
     let Some((user, hash)) = state
         .users
@@ -530,9 +639,32 @@ async fn delete_report(
     Ok(StatusCode::NO_CONTENT)
 }
 
+fn valid_email(email: &str) -> bool {
+    if email.len() > 320 || email.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !local.starts_with('.')
+        && !local.ends_with('.')
+        && !domain.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    match error {
+        sqlx::Error::Database(database) => database.code().as_deref() == Some("23505"),
+        _ => false,
+    }
+}
+
 fn validate_credentials(input: &Credentials) -> Result<(), ApiError> {
     let email = input.normalized_email();
-    if !email.contains('@') || email.len() > 320 {
+    if !valid_email(&email) {
         return Err(ApiError::BadRequest("a valid email is required".into()));
     }
     if input.password.len() < 12 {
@@ -546,8 +678,18 @@ fn validate_credentials(input: &Credentials) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn validate_login(input: &LoginInput) -> Result<(), ApiError> {
+    if !valid_email(&input.normalized_email()) {
+        return Err(ApiError::BadRequest("a valid email is required".into()));
+    }
+    if input.password.is_empty() {
+        return Err(ApiError::BadRequest("password is required".into()));
+    }
+    Ok(())
+}
+
 fn validate_notification_input(input: &NotificationInput) -> Result<(), ApiError> {
-    if input.recipient_email.len() > 320 || !input.recipient_email.contains('@') {
+    if !valid_email(&input.recipient_email.trim().to_ascii_lowercase()) {
         return Err(ApiError::BadRequest(
             "a valid recipient email is required".into(),
         ));
@@ -563,7 +705,7 @@ fn validate_notification_input(input: &NotificationInput) -> Result<(), ApiError
 
 fn validate_mail_input(input: &MailInput) -> Result<(), ApiError> {
     let to = input.to.trim();
-    if !to.contains('@') || to.len() > 320 {
+    if !valid_email(&to.to_ascii_lowercase()) {
         return Err(ApiError::BadRequest(
             "a valid recipient email is required".into(),
         ));
@@ -634,7 +776,7 @@ impl IntoResponse for ApiError {
             Self::RateLimited => (
                 StatusCode::TOO_MANY_REQUESTS,
                 "rate_limited",
-                "too many reports; try again later".into(),
+                "too many requests; try again later".into(),
             ),
             Self::Auth(error) => (StatusCode::UNAUTHORIZED, "auth_error", error.to_string()),
             Self::Mail(error) => {
@@ -687,6 +829,13 @@ mod tests {
             email: email.to_string(),
             password: password.to_string(),
             display_name: display_name.to_string(),
+        }
+    }
+
+    fn login_input(email: &str, password: &str) -> LoginInput {
+        LoginInput {
+            email: email.to_string(),
+            password: password.to_string(),
         }
     }
 
@@ -766,6 +915,7 @@ mod tests {
             sync: SyncService::new(database.clone()),
             mail: MailService::unconfigured(),
             events: EventHub::new(),
+            limiter: RateLimiter::default(),
         }))
     }
 
@@ -809,6 +959,31 @@ mod tests {
             )),
             Err(ApiError::BadRequest(_))
         ));
+        assert!(matches!(
+            validate_credentials(&credentials(
+                "user@example",
+                "correct horse battery",
+                "User"
+            )),
+            Err(ApiError::BadRequest(_))
+        ));
+        assert!(matches!(
+            validate_login(&login_input("user@example", "correct horse battery")),
+            Err(ApiError::BadRequest(_))
+        ));
+        assert!(validate_login(&login_input("user@example.test", "anything")).is_ok());
+    }
+
+    #[test]
+    fn rate_limiter_counts_only_recent_hits_per_key() {
+        let limiter = RateLimiter::default();
+        let window = Duration::from_millis(20);
+        assert!(limiter.allow("ip".into(), 2, window));
+        assert!(limiter.allow("ip".into(), 2, window));
+        assert!(!limiter.allow("ip".into(), 2, window));
+        assert!(limiter.allow("other".into(), 2, window));
+        std::thread::sleep(window);
+        assert!(limiter.allow("ip".into(), 2, window));
     }
 
     fn notification(to: &str, title: &str, body: &str) -> NotificationInput {
@@ -939,11 +1114,7 @@ mod tests {
 
         let signed_in = login(
             State(state.clone()),
-            Json(credentials(
-                &email.to_ascii_uppercase(),
-                password,
-                "Ignored",
-            )),
+            Json(login_input(&email.to_ascii_uppercase(), password)),
         )
         .await
         .expect("login")
@@ -1033,13 +1204,38 @@ mod tests {
         assert!(matches!(
             login(
                 State(state.clone()),
-                Json(credentials(&email, "wrong but long enough", "Ignored"))
+                Json(login_input(&email, "wrong but long enough"))
             )
             .await,
             Err(ApiError::Auth(AuthError::InvalidCredentials))
         ));
 
         cleanup_user(&state, session.user.id).await;
+    }
+
+    #[tokio::test]
+    async fn concurrent_registration_returns_conflict_for_one_caller() {
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let email = format!("{}@example.test", Uuid::new_v4());
+        let (first, second) = tokio::join!(
+            register(
+                State(state.clone()),
+                Json(credentials(&email, "correct horse battery", "First"))
+            ),
+            register(
+                State(state.clone()),
+                Json(credentials(&email, "correct horse battery", "Second"))
+            )
+        );
+        assert!(
+            matches!(&first, Err(ApiError::Conflict(_)))
+                || matches!(&second, Err(ApiError::Conflict(_)))
+        );
+        let winner = first.as_ref().ok().or_else(|| second.as_ref().ok());
+        let winner = winner.expect("one registration succeeds");
+        cleanup_user(&state, winner.0.user.id).await;
     }
 
     #[tokio::test]

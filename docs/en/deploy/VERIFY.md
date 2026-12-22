@@ -20,7 +20,7 @@ verification and smoke-test companion.
 
 - [ ] The checkout is clean and on the intended commit or tag.
 - [ ] `.env.prod` exists, is mode `600`, and is not tracked by Git.
-- [ ] `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, and `ELYRA_JWT_SECRET` are unique
+- [ ] `POSTGRES_PASSWORD` and `ELYRA_JWT_SECRET` are unique
       random values; `ELYRA_JWT_SECRET` is at least 32 characters.
 - [ ] `ELYRA_DOMAIN` points at this server (`A`/`AAAA` records) when TLS is on.
 - [ ] The firewall allows SSH and, with Caddy, ports 80/443 only. PostgreSQL,

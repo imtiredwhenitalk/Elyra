@@ -2,6 +2,7 @@ use rusqlite::{params, Connection, Result as SqlResult};
 use serde::Serialize;
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Serialize)]
@@ -32,9 +33,10 @@ pub(crate) fn connection(app: &AppHandle) -> Result<Connection, String> {
     let path = database_path(app)?;
     let database = Connection::open(path).map_err(|error| error.to_string())?;
     database
-        .execute_batch(
-            "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA secure_delete = ON;",
-        )
+        .busy_timeout(Duration::from_secs(5))
+        .map_err(|error| error.to_string())?;
+    database
+        .execute_batch("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;")
         .map_err(|error| error.to_string())?;
     Ok(database)
 }
@@ -43,7 +45,8 @@ pub fn initialize(app: &AppHandle) -> Result<(), String> {
     let database = connection(app)?;
     database
         .execute_batch(
-            "PRAGMA foreign_keys = ON;
+            "PRAGMA journal_mode = WAL;
+         PRAGMA foreign_keys = ON;
          CREATE TABLE IF NOT EXISTS accounts (
              id INTEGER PRIMARY KEY,
              provider TEXT NOT NULL,

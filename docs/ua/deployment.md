@@ -27,7 +27,6 @@ web (Nginx)
 | `web` | `web/Dockerfile` (Nginx 1.27 Alpine) | `WEB_PORT` (типово 8080) | Вебсайт і проксі API |
 | `api` | `server/Dockerfile` (Rust + Debian slim) | Ні | Автентифікація, користувачі, синхронізація, сповіщення, ретранслятор |
 | `postgres` | `postgres:16-alpine` | Ні | Постійні дані сервера |
-| `redis` | `redis:7-alpine` | Ні | Зарезервовано; сервер поки що не використовує |
 | `caddy` | `caddy:2-alpine`, профіль `tls` | 80/443 | Завершення TLS і HSTS |
 
 Файл Compose: `infrastructure/deployment/docker-compose.prod.yml`.
@@ -45,7 +44,7 @@ web (Nginx)
 - Для невеликого розгортання достатньо 1–2 vCPU та 1–2 ГБ ОЗП.
 - Відкриті порти 80 і 443, якщо ви використовуєте Caddy.
 
-Не публікуйте PostgreSQL (5432), Redis (6379) та API (8787).
+Не публікуйте PostgreSQL (5432) та API (8787).
 
 ## Швидкий старт без HTTPS
 
@@ -62,7 +61,7 @@ chmod 600 infrastructure/deployment/.env.prod
 
 ```env
 POSTGRES_PASSWORD=<long-random-value>
-REDIS_PASSWORD=<different-long-random-value>
+ELYRA_CORS_ORIGINS=https://mail.example.com
 ELYRA_JWT_SECRET=<at-least-32-random-characters>
 WEB_BIND=0.0.0.0
 WEB_PORT=8080
@@ -234,7 +233,7 @@ git checkout <previous-good-tag>
 ## Контрольний список посилення безпеки
 
 - [ ] Брандмауер дозволяє лише SSH, HTTP і HTTPS.
-- [ ] `POSTGRES_PASSWORD`, `REDIS_PASSWORD` та `ELYRA_JWT_SECRET` є унікальними.
+- [ ] `POSTGRES_PASSWORD` та `ELYRA_JWT_SECRET` є унікальними.
 - [ ] `.env.prod` має режим `600` і ніколи не комітується.
 - [ ] PostgreSQL, Redis і API не опубліковано.
 - [ ] `WEB_BIND=127.0.0.1`, коли Caddy увімкнено.
