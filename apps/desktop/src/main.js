@@ -1649,7 +1649,7 @@ function renderUpdates() {
 
   if (check) check.disabled = state.updateBusy;
   if (install) install.disabled = state.updateBusy;
-  if (current) current.textContent = status?.currentVersion || "0.5.0";
+  if (current) current.textContent = status?.currentVersion || "0.5.1";
 
   if (!status) {
     if (badge) {
@@ -1686,7 +1686,7 @@ function renderUpdates() {
   if (details) details.hidden = !status.available;
   if (published) published.textContent = formatUpdateTime(status.publishedAt);
   if (notes) notes.textContent = status.notes || "No release notes were published for this version.";
-  if (install) install.hidden = !status.available;
+  if (install) install.hidden = !status.available || status.installable === false;
 }
 
 async function loadUpdateState() {
@@ -1749,7 +1749,7 @@ async function runUpdateCheck({ quiet = false } = {}) {
 }
 
 async function installAvailableUpdate() {
-  if (!state.updateStatus?.available || state.updateBusy) return;
+  if (!state.updateStatus?.available || state.updateStatus.installable === false || state.updateBusy) return;
   const version = state.updateStatus.latestVersion || "the newest version";
   const confirmed = await confirmAction({
     title: `Install Elyra ${version}?`,
@@ -3199,7 +3199,3 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 
 document.addEventListener("DOMContentLoaded", boot);
-
-
-
-

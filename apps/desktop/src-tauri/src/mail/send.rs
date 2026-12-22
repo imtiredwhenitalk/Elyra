@@ -4,10 +4,10 @@ use rusqlite::params;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::cloud;
-use crate::mailbox;
-use crate::providers;
-use crate::storage;
+use crate::mail::mailbox;
+use crate::mail::providers;
+use crate::platform::cloud;
+use crate::platform::storage;
 
 #[derive(Debug, Serialize)]
 pub struct SendEmail {

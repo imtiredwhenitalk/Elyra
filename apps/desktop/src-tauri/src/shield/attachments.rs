@@ -17,7 +17,10 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::AppHandle;
 
-use crate::{integrations, mailbox, secrets, security, storage, threats};
+use crate::{
+    mail::mailbox, platform::integrations, platform::storage, shield::policy, shield::threats,
+    vault::secrets,
+};
 
 const DEFAULT_MAX_MB: i64 = 25;
 const MAX_DOWNLOAD_BYTES: i64 = 50 * 1024 * 1024;
@@ -975,7 +978,7 @@ pub fn scan_attachment_external(
     if !status.is_success() {
         let detail = response.text().unwrap_or_default();
         let short = detail.chars().take(180).collect::<String>();
-        let _ = security::record_event(
+        let _ = policy::record_event(
             &database,
             "attachment.external_scan",
             "failure",
@@ -990,7 +993,7 @@ pub fn scan_attachment_external(
         .pointer("/data/id")
         .and_then(|value| value.as_str())
         .ok_or_else(|| "VirusTotal did not return an analysis id.".to_string())?;
-    let _ = security::record_event(
+    let _ = policy::record_event(
         &database,
         "attachment.external_scan",
         "success",

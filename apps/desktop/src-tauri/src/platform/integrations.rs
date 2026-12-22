@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{secrets, security, storage, threats};
+use crate::{platform::storage, shield::policy, shield::threats, vault::secrets};
 
 pub(crate) const VIRUSTOTAL: &str = "virustotal";
 pub(crate) const GOOGLE_SAFE_BROWSING: &str = "google_safe_browsing";
@@ -207,7 +207,7 @@ pub fn connect_integration(
             // attempt leaves any previously validated key untouched.
             secrets::set_secret(&secrets::integration_user(preset.id), key)?;
             update_state(&database, preset.id, true, "connected", None)?;
-            security::record_event(
+            policy::record_event(
                 &database,
                 "integration.connect",
                 "success",
@@ -219,7 +219,7 @@ pub fn connect_integration(
             // Validation errors can be transient network failures, and the
             // replacement key was never written in the first place.
             update_state(&database, preset.id, false, "error", Some(&error))?;
-            security::record_event(
+            policy::record_event(
                 &database,
                 "integration.connect",
                 "failure",
@@ -240,7 +240,7 @@ pub fn test_integration(app: AppHandle, provider: String) -> Result<IntegrationV
     match threats::validate_provider(preset.id, &key) {
         Ok(detail) => {
             update_state(&database, preset.id, true, "connected", None)?;
-            security::record_event(
+            policy::record_event(
                 &database,
                 "integration.test",
                 "success",
@@ -249,7 +249,7 @@ pub fn test_integration(app: AppHandle, provider: String) -> Result<IntegrationV
         }
         Err(error) => {
             update_state(&database, preset.id, false, "error", Some(&error))?;
-            security::record_event(
+            policy::record_event(
                 &database,
                 "integration.test",
                 "failure",
@@ -290,7 +290,7 @@ pub fn set_integration_enabled(
     match threats::validate_provider(preset.id, &key) {
         Ok(detail) => {
             update_state(&database, preset.id, true, "connected", None)?;
-            security::record_event(
+            policy::record_event(
                 &database,
                 "integration.enable",
                 "success",
@@ -319,7 +319,7 @@ pub fn remove_integration_key(app: AppHandle, provider: String) -> Result<Integr
             params![preset.id, now()],
         )
         .map_err(|error| error.to_string())?;
-    security::record_event(
+    policy::record_event(
         &database,
         "integration.remove",
         "success",

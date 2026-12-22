@@ -4,7 +4,7 @@
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{mailbox, secrets, storage};
+use crate::{mail::mailbox, platform::storage, vault::secrets};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ChangeEntry {
@@ -167,7 +167,7 @@ pub fn get_app_diagnostics(app: AppHandle) -> Result<AppDiagnostics, String> {
         database_path: database_path.to_string_lossy().to_string(),
         database_bytes,
         mailbox: mailbox::stats(&app)?,
-        cloud_configured: crate::cloud::api_base(&app)
+        cloud_configured: crate::platform::cloud::api_base(&app)
             .map(|url| url != "http://127.0.0.1:8787")
             .unwrap_or(false),
         keychain_available: secrets::available(),

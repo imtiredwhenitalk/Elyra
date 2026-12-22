@@ -12,7 +12,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{reporting, sendemail, storage};
+use crate::{mail::send, platform::reporting, platform::storage};
 
 const MAX_ATTEMPTS: i64 = 5;
 
@@ -227,7 +227,7 @@ pub fn flush_outgoing_queue(app: AppHandle) -> Result<QueueFlushResult, String> 
     };
 
     for (id, recipient, subject, body, account_id, attempts) in pending {
-        match sendemail::send_email(
+        match send::send_email(
             app.clone(),
             recipient.clone(),
             subject.clone(),

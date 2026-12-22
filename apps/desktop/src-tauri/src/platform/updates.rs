@@ -19,6 +19,11 @@ const NOTIFY_KEY: &str = "updates_notify_available";
 const LAST_CHECK_KEY: &str = "updates_last_checked_at";
 const LAST_RESULT_KEY: &str = "updates_last_result";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const LINUX_MANUAL_UPDATE_MESSAGE: &str = "Automatic installation is not supported on Linux. Download the newest AppImage, .deb, or Flatpak from the GitHub releases page and install it manually.";
+
+fn auto_install_supported() -> bool {
+    !cfg!(target_os = "linux")
+}
 
 static CHECKING: AtomicBool = AtomicBool::new(false);
 static INSTALLING: AtomicBool = AtomicBool::new(false);
@@ -35,6 +40,8 @@ pub struct UpdateStatus {
     pub target: Option<String>,
     pub checked_at: String,
     pub message: Option<String>,
+    #[serde(default = "auto_install_supported")]
+    pub installable: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -84,7 +91,7 @@ fn current_version(app: &AppHandle) -> String {
 }
 
 fn read_setting(app: &AppHandle, key: &str) -> Option<String> {
-    let database = crate::storage::connection(app).ok()?;
+    let database = crate::platform::storage::connection(app).ok()?;
     database
         .query_row(
             "SELECT value FROM settings WHERE key = ?1",
@@ -95,7 +102,7 @@ fn read_setting(app: &AppHandle, key: &str) -> Option<String> {
 }
 
 fn write_setting(app: &AppHandle, key: &str, value: String) -> Result<(), String> {
-    let database = crate::storage::connection(app)?;
+    let database = crate::platform::storage::connection(app)?;
     database
         .execute(
             "INSERT INTO settings (key, value) VALUES (?1, ?2)
@@ -121,6 +128,7 @@ fn status(value: &str, available: bool, app: &AppHandle, message: Option<String>
         target: None,
         checked_at: now(),
         message,
+        installable: auto_install_supported(),
     }
 }
 
@@ -182,7 +190,12 @@ async fn perform_check(app: &AppHandle) -> UpdateStatus {
                 notes: update.body.clone(),
                 target: Some(update.target.clone()),
                 checked_at: now(),
-                message: Some(format!("Version {latest_version} is ready to install.")),
+                message: if auto_install_supported() {
+                    Some(format!("Version {latest_version} is ready to install."))
+                } else {
+                    Some(LINUX_MANUAL_UPDATE_MESSAGE.to_string())
+                },
+                installable: auto_install_supported(),
             }
         }
         Ok(None) => status(
@@ -265,6 +278,9 @@ pub async fn check_for_updates(app: AppHandle) -> Result<UpdateStatus, String> {
 
 #[tauri::command]
 pub async fn download_and_install_update(app: AppHandle) -> Result<serde_json::Value, String> {
+    if !auto_install_supported() {
+        return Err(LINUX_MANUAL_UPDATE_MESSAGE.to_string());
+    }
     if INSTALLING
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()

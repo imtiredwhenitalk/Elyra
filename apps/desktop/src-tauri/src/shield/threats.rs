@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::AppHandle;
 
-use crate::{integrations, storage};
+use crate::{platform::integrations, platform::storage};
 
 const MAX_URLS: usize = 40;
 const VIRUSTOTAL_MIN_INTERVAL_SECONDS: u64 = 16;
@@ -63,6 +63,19 @@ fn anchor_regex() -> &'static regex::Regex {
     PATTERN.get_or_init(|| {
         regex::Regex::new(r#"(?is)<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>"#)
             .expect("valid anchor pattern")
+    })
+}
+
+fn html_tag_regex() -> &'static regex::Regex {
+    static PATTERN: OnceLock<regex::Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| regex::Regex::new(r"(?s)<[^>]*>").expect("valid tag pattern"))
+}
+
+fn bare_domain_regex() -> &'static regex::Regex {
+    static PATTERN: OnceLock<regex::Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        regex::Regex::new(r"(?i)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:[/?#][^\s]*)?")
+            .expect("valid bare domain pattern")
     })
 }
 
@@ -143,9 +156,15 @@ pub(crate) fn link_pairs(html: &str) -> Vec<(String, String)> {
             .get(2)
             .map(|value| value.as_str())
             .unwrap_or_default();
+        let plain = html_tag_regex().replace_all(text, "");
         let visible = url_regex()
-            .find(text)
+            .find(&plain)
             .map(|found| clean_url(found.as_str()))
+            .or_else(|| {
+                bare_domain_regex()
+                    .find(&plain)
+                    .map(|found| format!("https://{}", clean_url(found.as_str())))
+            })
             .unwrap_or_default();
         pairs.push((clean_url(href), visible));
         if pairs.len() >= 20 {
@@ -622,4 +641,25 @@ pub(crate) fn validate_provider(provider: &str, key: &str) -> Result<String, Str
 #[tauri::command(async)]
 pub fn scan_links(app: AppHandle, text: String) -> Result<ScanReport, String> {
     scan_urls(&app, extract_urls(&text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn link_pairs_strip_html_and_read_scheme_less_domains() {
+        let html = r#"<a href="https://evil.example">https://<span>paypa1.com</span>/login</a>"#;
+        let pairs = link_pairs(html);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(host_of(&pairs[0].0).as_deref(), Some("evil.example"));
+        assert_eq!(host_of(&pairs[0].1).as_deref(), Some("paypa1.com"));
+    }
+
+    #[test]
+    fn link_pairs_detect_plain_domain_claims() {
+        let pairs = link_pairs(r#"<a href="https://evil.example">www.paypa1.com/verify</a>"#);
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(host_of(&pairs[0].1).as_deref(), Some("www.paypa1.com"));
+    }
 }

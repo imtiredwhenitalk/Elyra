@@ -1,7 +1,9 @@
 # Rust application architecture
 
-Rust modules implement the Tauri entry point, command handlers, and local
-storage. `mailbox.rs` owns mailbox queries and mutations, `cloud.rs` owns cloud
-auth/notifications/sync, `diagnostics.rs` reports engine details, `security.rs`
-owns the crypto lab, and `storage.rs` owns SQLite access. Keep filesystem,
-database, and network operations on the Rust side.
+Rust modules are grouped into four domains: `mail/` (mailbox, providers, OAuth,
+sync, senders, priority, search and send), `shield/` (local analysis,
+attachments, policy, reputation and threat intelligence), `vault/` (OS keychain
+secrets, keys and encryption) and `platform/` (storage, cloud, integrations,
+updates, reporting and diagnostics). `lib.rs` owns the Tauri entry point and
+command handlers. Keep filesystem, database, and network operations on the Rust
+side.

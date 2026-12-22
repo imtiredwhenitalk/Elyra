@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{mailbox, storage};
+use crate::{mail::mailbox, platform::storage};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SenderRule {

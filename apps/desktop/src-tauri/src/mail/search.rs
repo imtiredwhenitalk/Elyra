@@ -7,7 +7,7 @@ use chrono::NaiveDate;
 use rusqlite::{params_from_iter, types::Value};
 use tauri::AppHandle;
 
-use crate::{mailbox, storage};
+use crate::{mail::mailbox, platform::storage};
 
 const PRIORITIES: &[&str] = &["low", "normal", "high", "urgent"];
 const SECURITY_STATES: &[&str] = &["safe", "suspicious", "malicious", "unscanned"];

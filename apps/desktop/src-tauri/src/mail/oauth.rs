@@ -28,7 +28,7 @@ use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-use crate::{secrets, security, storage};
+use crate::{platform::storage, shield::policy, vault::secrets};
 
 pub(crate) const GOOGLE: &str = "google";
 pub(crate) const MICROSOFT: &str = "microsoft";
@@ -251,7 +251,7 @@ fn write_tokens(account_id: i64, tokens: &StoredTokens) -> Result<(), String> {
 
 fn emit_event(app: &AppHandle, event: &str, outcome: &str, detail: &str) {
     if let Ok(database) = storage::connection(app) {
-        let _ = security::record_event(&database, event, outcome, detail);
+        let _ = policy::record_event(&database, event, outcome, detail);
     }
 }
 
@@ -547,7 +547,7 @@ fn verify_identity(
 }
 
 fn upsert_account(app: &AppHandle, provider: &OAuthProvider, email: &str) -> Result<i64, String> {
-    crate::providers::initialize(app)?;
+    crate::mail::providers::initialize(app)?;
     let database = storage::connection(app)?;
     database
         .query_row(
@@ -572,7 +572,7 @@ fn upsert_account(app: &AppHandle, provider: &OAuthProvider, email: &str) -> Res
                 email,
                 provider.imap_host,
                 provider.smtp_host,
-                crate::providers::now_string()
+                crate::mail::providers::now_string()
             ],
             |row| row.get(0),
         )
@@ -771,7 +771,7 @@ pub fn oauth_revoke(app: AppHandle, account_id: i64) -> Result<OAuthSessionView,
     database
         .execute(
             "UPDATE accounts SET auth_method = 'password', updated_at = ?2 WHERE id = ?1",
-            params![account_id, crate::providers::now_string()],
+            params![account_id, mail::providers::now_string()],
         )
         .map_err(|error| error.to_string())?;
     emit_event(

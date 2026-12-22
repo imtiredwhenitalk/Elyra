@@ -8,7 +8,7 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use tauri::AppHandle;
 
-use crate::storage;
+use crate::platform::storage;
 
 const URGENT_SIGNALS: &[&str] = &[
     "urgent",

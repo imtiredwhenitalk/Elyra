@@ -14,8 +14,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::threats::UrlScan;
-use crate::{mailbox, security, senders, shield, storage};
+use crate::shield::threats::UrlScan;
+use crate::{mail::mailbox, mail::senders, platform::storage, shield::analyzer, shield::policy};
 
 const SUSPICIOUS_THRESHOLD: i64 = 25;
 const MALICIOUS_THRESHOLD: i64 = 60;
@@ -311,7 +311,7 @@ fn evaluate(database: &Connection, email_id: i64) -> Result<Evaluation, String> 
 
     if allowlisted {
         reasons.push("You allowlisted this sender, so it is treated as trusted.".to_string());
-    } else if let Some(brand) = shield::known_brand(&domain) {
+    } else if let Some(brand) = crate::shield::analyzer::known_brand(&domain) {
         reasons.push(format!("{domain} is an official {brand} domain."));
     } else {
         if let Some(rule) = block_rule.as_ref() {
@@ -326,7 +326,8 @@ fn evaluate(database: &Connection, email_id: i64) -> Result<Evaluation, String> 
                 rule.value
             ));
         }
-        if let Some(reason) = shield::brand_impersonation(&sender, Some(&address)) {
+        if let Some(reason) = crate::shield::analyzer::brand_impersonation(&sender, Some(&address))
+        {
             score += 28;
             reasons.push(reason);
         } else if domain.starts_with("xn--") || domain.contains(".xn--") {
@@ -607,7 +608,7 @@ pub fn refresh_domain_reputation(app: AppHandle, domain: Option<String>) -> Resu
     for (_, evaluation) in best {
         finalize(&database, 0, evaluation)?;
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "reputation.refresh",
         "success",
@@ -647,7 +648,7 @@ pub fn report_reputation_issue(
             params![reputation.domain, id, note, now],
         )
         .map_err(|error| error.to_string())?;
-    security::record_event(
+    policy::record_event(
         &database,
         "reputation.feedback",
         "success",

@@ -14,7 +14,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::{crypto, secrets, security, storage};
+use crate::{platform::storage, shield::policy, vault::crypto, vault::secrets};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -270,7 +270,7 @@ fn create_key(database: &Connection, label: &str) -> Result<CryptoKeyView, Strin
         let _ = database.execute("DELETE FROM crypto_keys WHERE id = ?1", params![id]);
         return Err(error);
     }
-    if let Err(error) = security::record_event(
+    if let Err(error) = policy::record_event(
         database,
         "crypto.key_generate",
         "success",
@@ -312,7 +312,7 @@ fn create_encryption_key(
         );
         return Err(error);
     }
-    if let Err(error) = security::record_event(
+    if let Err(error) = policy::record_event(
         database,
         "crypto.encryption_key_generate",
         "success",
@@ -428,7 +428,7 @@ pub fn rotate_crypto_encryption_key(
         );
         return Err(error);
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.encryption_key_rotate",
         "success",
@@ -478,7 +478,7 @@ pub fn revoke_crypto_encryption_key(
         }
         return Err("Encryption key not found.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.encryption_key_revoke",
         "warning",
@@ -594,7 +594,7 @@ pub fn rotate_crypto_key(
         );
         return Err(error);
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.key_rotate",
         "success",
@@ -629,7 +629,7 @@ pub fn revoke_crypto_key(app: AppHandle, id: i64) -> Result<CryptoKeyView, Strin
         }
         return Err("Identity key not found.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.key_revoke",
         "warning",
@@ -746,7 +746,7 @@ pub fn import_public_key(
             |row| row.get(0),
         )
         .map_err(|error| error.to_string())?;
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.contact_import",
         "success",
@@ -797,7 +797,7 @@ pub fn import_crypto_encryption_public_key(
     if changed == 0 {
         return Err("Contact key not found.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.encryption_contact_import",
         "success",
@@ -850,7 +850,7 @@ pub fn verify_crypto_contact(app: AppHandle, id: i64) -> Result<CryptoContactVie
     if changed == 0 {
         return Err("Contact key not found.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.contact_verify",
         "success",
@@ -873,7 +873,7 @@ pub fn revoke_crypto_contact(app: AppHandle, id: i64) -> Result<CryptoContactVie
     if changed == 0 {
         return Err("Contact key not found.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.contact_revoke",
         "warning",
@@ -891,7 +891,7 @@ pub fn delete_crypto_contact(app: AppHandle, id: i64) -> Result<(), String> {
     if changed == 0 {
         return Err("Contact key not found.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "crypto.contact_delete",
         "success",
