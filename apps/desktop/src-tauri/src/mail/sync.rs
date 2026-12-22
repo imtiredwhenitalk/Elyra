@@ -338,8 +338,6 @@ pub fn set_offline_mode(app: AppHandle, enabled: bool) -> Result<SyncStatus, Str
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn queue_only_accepts_parseable_recipients() {
         // Validation happens in the command via lettre; this test documents the

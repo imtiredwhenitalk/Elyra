@@ -771,7 +771,7 @@ pub fn oauth_revoke(app: AppHandle, account_id: i64) -> Result<OAuthSessionView,
     database
         .execute(
             "UPDATE accounts SET auth_method = 'password', updated_at = ?2 WHERE id = ?1",
-            params![account_id, mail::providers::now_string()],
+            params![account_id, crate::mail::providers::now_string()],
         )
         .map_err(|error| error.to_string())?;
     emit_event(

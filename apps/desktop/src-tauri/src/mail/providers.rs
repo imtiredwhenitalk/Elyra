@@ -14,7 +14,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::{mail::mailbox, mail::oauth, platform::storage, shield::analyzer, vault::secrets};
+use crate::{mail::mailbox, mail::oauth, platform::storage, vault::secrets};
 
 type ImapSession = imap::Session<imap::Connection>;
 

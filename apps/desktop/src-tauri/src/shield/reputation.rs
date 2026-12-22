@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
 use crate::shield::threats::UrlScan;
-use crate::{mail::mailbox, mail::senders, platform::storage, shield::analyzer, shield::policy};
+use crate::{mail::mailbox, mail::senders, platform::storage, shield::policy};
 
 const SUSPICIOUS_THRESHOLD: i64 = 25;
 const MALICIOUS_THRESHOLD: i64 = 60;
