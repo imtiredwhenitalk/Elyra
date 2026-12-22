@@ -178,7 +178,7 @@
 | `POSTGRES_DB` | Ні | `elyra` | Назва бази даних |
 | `POSTGRES_USER` | Ні | `elyra` | Користувач бази даних |
 | `POSTGRES_PASSWORD` | Так | — | Compose завершиться помилкою, якщо змінну не задано |
-| `REDIS_PASSWORD` | Так | — | Compose завершиться помилкою, якщо змінну не задано; Redis вимагає автентифікації |
+| `ELYRA_CORS_ORIGINS` | Ні | порожньо | Список походжень браузера через кому, яким API дозволяє запити |
 | `ELYRA_JWT_SECRET` | Так | — | Не менше 32 символів |
 | `ELYRA_ACCESS_TOKEN_TTL_HOURS` | Ні | `24` | Термін дії JWT; тепер передається до контейнера API |
 | `WEB_BIND` | Ні | `0.0.0.0` | З Caddy використовуйте `127.0.0.1` |
@@ -235,7 +235,7 @@
 | `ELYRA_DOWNLOAD_URL` | `https://github.com/imtiredwhenitalk/Elyra/releases/latest/download/Elyra-latest-x64.msi` | URL MSI, коли прапорець `--url` не передано |
 | `ELYRA_MSI_SHA256` | не встановлено | Очікувана контрольна сума, коли прапорець `--sha256` не передано |
 
-Програма запуску також приймає `--url`, `--sha256`, `--require-checksum`,
+Програма запуску також приймає `--url`, `--sha256`, `--allow-missing-checksum`,
 `--retries`, `--msi`, `--download-only`, `--dry-run`, `--silent`, `--no-launch`,
 `--cleanup`, `--allow-insecure-http`, а також прапорці видалення `--remove-data`,
 `--backup-data` і `--product-code`. Див.

@@ -176,32 +176,20 @@ fn parse_response(response: reqwest::blocking::Response) -> Result<serde_json::V
 }
 
 fn save_session(app: &AppHandle, session: &CloudSession) -> Result<(), String> {
-    let database = storage::connection(app)?;
     let raw = serde_json::to_string(session).map_err(|error| error.to_string())?;
-    // The OS keychain is the primary store. If it is unavailable (for example
-    // on a locked-down machine) keep the legacy SQLite row so the user can
-    // still sign in; it is deleted again as soon as the keychain works.
-    match secrets::set_secret(secrets::cloud_session_user(), &raw) {
-        Ok(()) => {
-            database
-                .execute("DELETE FROM settings WHERE key = ?1", params![SESSION_KEY])
-                .map_err(|error| error.to_string())?;
-            Ok(())
-        }
-        Err(_) => database
-            .execute(
-                "INSERT INTO settings (key, value) VALUES (?1, ?2)
-                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                params![SESSION_KEY, raw],
-            )
-            .map(|_| ())
-            .map_err(|error| error.to_string()),
-    }
+    // Never write the access token to SQLite: a plaintext row would be readable
+    // by any process with access to the local database.
+    secrets::set_secret(secrets::cloud_session_user(), &raw)?;
+    let database = storage::connection(app)?;
+    database
+        .execute("DELETE FROM settings WHERE key = ?1", params![SESSION_KEY])
+        .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 fn discard_session(app: &AppHandle) -> Result<(), String> {
     // Keychain deletion is best-effort: an expired session must always appear
-    // as signed out, even when the keychain backend is unavailable (Linux).
+    // as signed out, even when the keychain backend is unavailable.
     let _ = secrets::delete_secret(secrets::cloud_session_user());
     let database = storage::connection(app)?;
     database

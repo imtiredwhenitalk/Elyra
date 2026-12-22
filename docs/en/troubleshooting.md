@@ -44,8 +44,8 @@ supports a per-user install mode.
   `.part` file. Run `Elyra-Launcher-x64.exe cleanup` to remove stale transfers.
 - If a checksum is published but does not match, the launcher refuses to install.
   Re-download the MSI and the `.sha256` sidecar together.
-- Add `--require-checksum` if you want the launcher to refuse any installer
-  without a published digest.
+- A published checksum is required by default. `--allow-missing-checksum`
+  skips that check and is unsafe.
 
 ### `msiexec` fails during install
 

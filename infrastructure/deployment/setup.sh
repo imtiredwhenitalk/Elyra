@@ -213,7 +213,6 @@ ENV_STATE="kept"
 if [[ ! -f "$ENV_FILE" ]]; then
   [[ -f "$EXAMPLE_FILE" ]] || { echo "Missing template: $EXAMPLE_FILE" >&2; exit 66; }
   PG_PASS="$(random_hex)"
-  REDIS_PASS="$(random_hex)"
   JWT_SECRET="$(random_hex)"
   WEB_BIND="0.0.0.0"
   if [[ "$TLS" == "1" ]]; then
@@ -224,8 +223,8 @@ if [[ ! -f "$ENV_FILE" ]]; then
   while IFS= read -r line || [[ -n "$line" ]]; do
     case "$line" in
       POSTGRES_PASSWORD=*) printf 'POSTGRES_PASSWORD=%s\n' "$PG_PASS" ;;
-      REDIS_PASSWORD=*)    printf 'REDIS_PASSWORD=%s\n' "$REDIS_PASS" ;;
       ELYRA_JWT_SECRET=*)  printf 'ELYRA_JWT_SECRET=%s\n' "$JWT_SECRET" ;;
+      ELYRA_CORS_ORIGINS=*) printf 'ELYRA_CORS_ORIGINS=https://%s\n' "$DOMAIN" ;;
       WEB_BIND=*)          printf 'WEB_BIND=%s\n' "$WEB_BIND" ;;
       WEB_PORT=*)          printf 'WEB_PORT=%s\n' "$WEB_PORT" ;;
       ELYRA_ENABLE_TLS=*)  printf 'ELYRA_ENABLE_TLS=%s\n' "$TLS" ;;

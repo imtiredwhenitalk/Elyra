@@ -20,7 +20,7 @@ The desktop application remains a native Tauri build. Use `./infrastructure/buil
 
 ## Production
 
-Set `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, and `ELYRA_JWT_SECRET` in
+Set `POSTGRES_PASSWORD`, `ELYRA_JWT_SECRET`, and `ELYRA_CORS_ORIGINS` in
 `infrastructure/deployment/.env.prod` (copy it from `.env.prod.example`), then
 run:
 

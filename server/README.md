@@ -59,6 +59,6 @@ docker compose -f infrastructure/deployment/docker-compose.prod.yml up -d --buil
 ```
 
 The website is exposed on `WEB_PORT` (default `8080`) and proxies `/api` to
-the private API container. Set `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, and
-`ELYRA_JWT_SECRET` in the deployment environment; no production secret has a
+the private API container. Set `POSTGRES_PASSWORD` and `ELYRA_JWT_SECRET` in
+the deployment environment; no production secret has a
 repository default.

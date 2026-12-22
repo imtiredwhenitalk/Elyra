@@ -75,7 +75,7 @@ impl Options {
             dry_run: false,
             remove_data: false,
             cleanup_downloads: false,
-            require_checksum: false,
+            require_checksum: true,
             allow_insecure_http: false,
         };
 
@@ -100,7 +100,7 @@ impl Options {
                 "--dry-run" => options.dry_run = true,
                 "--remove-data" | "--purge" => options.remove_data = true,
                 "--cleanup" => options.cleanup_downloads = true,
-                "--require-checksum" => options.require_checksum = true,
+                "--allow-missing-checksum" => options.require_checksum = false,
                 "--allow-insecure-http" => options.allow_insecure_http = true,
                 "--msi" | "--file" => {
                     index += 1;
@@ -225,7 +225,7 @@ fn acquire_package(options: &Options) -> Result<(PathBuf, bool, Option<String>)>
     };
 
     if options.require_checksum && expected.is_none() {
-        return Err("no SHA-256 checksum is published for this URL; pass --sha256 or remove --require-checksum".into());
+        return Err("no SHA-256 checksum is published for this URL; pass --sha256 or --allow-missing-checksum".into());
     }
 
     if let Some(hash) = &expected {
@@ -836,7 +836,7 @@ OPTIONS
   --msi <path>                   Install a local MSI instead of downloading
   --url <url>                    Use a custom MSI URL (HTTPS by default)
   --sha256 <digest>              Require a specific SHA-256 checksum
-  --require-checksum             Refuse to install without a published checksum
+  --allow-missing-checksum       Install without a published checksum (unsafe)
   --retries <n>                  Download attempts, 0-10 (default: 3)
   --download-only                Alias for the download command
   --dry-run                      Validate and report without changing anything

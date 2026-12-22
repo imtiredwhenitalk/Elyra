@@ -9,6 +9,7 @@ services:
         environment:
             DATABASE_URL: postgres://${POSTGRES_USER:-elyra}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-elyra}
             ELYRA_JWT_SECRET: ${ELYRA_JWT_SECRET:?ELYRA_JWT_SECRET must be set}
+            ELYRA_CORS_ORIGINS: ${ELYRA_CORS_ORIGINS:-}
             ELYRA_ACCESS_TOKEN_TTL_HOURS: ${ELYRA_ACCESS_TOKEN_TTL_HOURS:-24}
             ELYRA_SERVER_ADDR: 0.0.0.0:8787
             RUST_LOG: ${RUST_LOG:-elyra_server=info,tower_http=info}
@@ -76,24 +77,8 @@ services:
             retries: 12
         networks: [elyra]
 
-    redis:
-        image: redis:7-alpine
-        restart: unless-stopped
-        environment:
-            REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
-        command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
-        volumes:
-            - elyra-prod-redis:/data
-        healthcheck:
-            test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
-            interval: 10s
-            timeout: 5s
-            retries: 12
-        networks: [elyra]
-
 volumes:
     elyra-prod-postgres:
-    elyra-prod-redis:
     elyra-prod-caddy-data:
     elyra-prod-caddy-config:
 

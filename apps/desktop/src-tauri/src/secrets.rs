@@ -1,14 +1,14 @@
 //! OS keychain-backed secret storage.
 //!
-//! Elyra Cloud sessions and IMAP passwords never live in SQLite. On Windows the
-//! secrets are written to the Windows Credential Manager through `keyring-rs`.
+//! Elyra Cloud sessions and IMAP passwords never live in SQLite. They go to the
+//! Windows Credential Manager or the Linux Secret Service through `keyring-rs`.
 //! The SQLite `settings.cloud_session` row is only read once to migrate sessions
 //! created by older releases.
 
 const SERVICE: &str = "com.elyra.desktop";
 const CLOUD_SESSION_USER: &str = "cloud_session";
 
-#[cfg(windows)]
+#[cfg(any(windows, unix))]
 mod platform {
     use super::SERVICE;
 
@@ -53,18 +53,18 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, unix)))]
 mod platform {
     pub(crate) fn set_secret(_user: &str, _value: &str) -> Result<(), String> {
-        Err("The OS keychain is only available in the Windows desktop build".to_string())
+        Err("The OS keychain is not available on this platform".to_string())
     }
 
     pub(crate) fn get_secret(_user: &str) -> Result<Option<String>, String> {
-        Err("The OS keychain is only available in the Windows desktop build".to_string())
+        Err("The OS keychain is not available on this platform".to_string())
     }
 
     pub(crate) fn delete_secret(_user: &str) -> Result<(), String> {
-        Err("The OS keychain is only available in the Windows desktop build".to_string())
+        Err("The OS keychain is not available on this platform".to_string())
     }
 
     pub(crate) fn available() -> bool {

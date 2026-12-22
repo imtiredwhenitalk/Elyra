@@ -402,7 +402,7 @@ Before exposing an Elyra server publicly:
 
 - [ ] Use HTTPS with a valid certificate (Caddy profile or a reverse proxy).
 - [ ] Set a unique `ELYRA_JWT_SECRET` of at least 32 random characters.
-- [ ] Set strong, unique `POSTGRES_PASSWORD` and `REDIS_PASSWORD`.
+- [ ] Set a strong, unique `POSTGRES_PASSWORD`.
 - [ ] Keep PostgreSQL, Redis, and the API off the public network.
 - [ ] Restrict the firewall to SSH, HTTP, and HTTPS.
 - [ ] Publish SPF, DKIM, and DMARC for the relay sending domain.
