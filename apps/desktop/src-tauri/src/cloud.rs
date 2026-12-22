@@ -183,7 +183,8 @@ fn save_session(app: &AppHandle, session: &CloudSession) -> Result<(), String> {
     let database = storage::connection(app)?;
     database
         .execute("DELETE FROM settings WHERE key = ?1", params![SESSION_KEY])
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 fn discard_session(app: &AppHandle) -> Result<(), String> {
