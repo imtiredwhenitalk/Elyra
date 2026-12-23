@@ -7,7 +7,7 @@ use elyra_crypto::{
     RecipientPublicKey,
 };
 
-use crate::{secrets, storage};
+use crate::{platform::storage, vault::secrets};
 
 fn decode_key(encoded: &str) -> Result<EncryptionKey, String> {
     EncryptionKey::from_base64(encoded).map_err(|error| error.to_string())

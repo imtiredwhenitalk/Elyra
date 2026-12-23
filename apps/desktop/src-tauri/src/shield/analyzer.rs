@@ -4,7 +4,7 @@
 //! checks, urgency language, credential requests, dangerous attachments and
 //! visible-link mismatches) never leave the device. When the user connects a
 //! threat intelligence provider, extracted URLs are checked through
-//! [`crate::threats`] and the combined result is cached per message.
+//! [`crate::shield::threats`] and the combined result is cached per message.
 
 use std::sync::OnceLock;
 
@@ -13,8 +13,8 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::threats::{self, UrlScan};
-use crate::{integrations, mailbox, security, storage};
+use crate::shield::threats::{self, UrlScan};
+use crate::{mail::mailbox, platform::integrations, platform::storage, shield::policy};
 
 const SUSPICIOUS_THRESHOLD: i64 = 25;
 const MALICIOUS_THRESHOLD: i64 = 60;
@@ -204,17 +204,27 @@ fn domain_of(address: &str) -> Option<String> {
         .filter(|domain| !domain.is_empty())
 }
 
-fn normalize_lookalike(domain: &str) -> String {
-    domain
+fn normalize_lookalike(value: &str) -> String {
+    value
+        .to_lowercase()
         .chars()
-        .filter(|character| character.is_ascii_alphanumeric())
-        .map(|character| match character {
-            '0' => 'o',
-            '1' => 'l',
-            '3' => 'e',
-            '5' => 's',
-            '7' => 't',
-            other => other,
+        .filter_map(|character| match character {
+            'а' | 'α' => Some('a'),
+            'е' | 'ε' => Some('e'),
+            'о' | 'ο' => Some('o'),
+            'р' | 'ρ' => Some('p'),
+            'с' => Some('c'),
+            'і' | 'ι' => Some('i'),
+            'у' => Some('y'),
+            'х' | 'χ' => Some('x'),
+            'т' | 'τ' => Some('t'),
+            '0' => Some('o'),
+            '1' => Some('l'),
+            '3' => Some('e'),
+            '5' => Some('s'),
+            '7' => Some('t'),
+            other if other.is_ascii_alphanumeric() => Some(other),
+            _ => None,
         })
         .collect::<String>()
         .replace("rn", "m")
@@ -242,12 +252,8 @@ pub(crate) fn brand_impersonation(display: &str, address: Option<&str>) -> Optio
             "The sender domain {domain} uses punycode, which is often used to imitate a trusted brand."
         ));
     }
-    let local = address
-        .split('@')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let display = display.to_ascii_lowercase();
+    let local = normalize_lookalike(address.split('@').next().unwrap_or_default());
+    let display = normalize_lookalike(display);
     let normalized = normalize_lookalike(&domain);
     for &(brand, official) in BRANDS {
         if is_official(&domain, official) {
@@ -578,13 +584,13 @@ pub fn analyze_message(
         &urls,
         external_scanned,
     )?;
-    security::record_event(
+    policy::record_event(
         &database,
         "shield.analyze",
         if risk == "safe" { "success" } else { "warning" },
         &format!("Message {id} analyzed: {risk} ({score}/100)"),
     )?;
-    let _ = crate::reputation::refresh_for_email(&database, id);
+    let _ = crate::shield::reputation::refresh_for_email(&database, id);
     Ok(analysis)
 }
 
@@ -714,7 +720,7 @@ pub fn report_false_positive(
     if changed == 0 {
         return Err("Analyze this message before reporting it.".to_string());
     }
-    security::record_event(
+    policy::record_event(
         &database,
         "shield.false_positive",
         "success",
@@ -722,4 +728,20 @@ pub fn report_false_positive(
     )?;
     load_analysis(&database, id)?
         .ok_or_else(|| "Could not read the stored security analysis".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn brand_impersonation_normalizes_display_homoglyphs() {
+        assert!(brand_impersonation("PayPa1 Support", Some("billing@evil.example")).is_some());
+        assert!(brand_impersonation("РауРаl Support", Some("billing@evil.example")).is_some());
+    }
+
+    #[test]
+    fn brand_impersonation_allows_official_domain() {
+        assert!(brand_impersonation("PayPal", Some("billing@paypal.com")).is_none());
+    }
 }

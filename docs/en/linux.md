@@ -3,7 +3,7 @@
 
 # Linux
 
-Elyra 0.5.0 ships a 64-bit Linux desktop build from the same Tauri 2 source as
+Elyra 0.5.1 ships a 64-bit Linux desktop build from the same Tauri 2 source as
 the Windows app. The `Release Linux` workflow (`.github/workflows/linux-release.yml`)
 builds an **AppImage**, a **Debian package** and a **Flatpak bundle** for
 `x86_64` on every `v*` tag and on manual dispatch, with stable asset names and
@@ -125,7 +125,7 @@ not a pinned trust anchor. For an immutable build or an AUR submission, point
 at a versioned asset instead:
 
 ```sh
-ELYRA_APPIMAGE_URL=https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.5.0/Elyra-0.5.0-x64.AppImage \
+ELYRA_APPIMAGE_URL=https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.5.0/Elyra-0.5.1-x64.AppImage \
   makepkg -si
 ```
 

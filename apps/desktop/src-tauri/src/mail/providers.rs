@@ -1,7 +1,7 @@
 //! Email provider accounts, IMAP synchronisation and SMTP settings.
 //!
 //! Account metadata lives in SQLite. Passwords live in the OS keychain through
-//! [`crate::secrets`]. Synchronisation pulls the newest messages from an IMAP
+//! [`crate::vault::secrets`]. Synchronisation pulls the newest messages from an IMAP
 //! INBOX and upserts them into the local mailbox without overwriting local
 //! read/starred state.
 
@@ -14,7 +14,7 @@ use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::{mailbox, oauth, secrets, shield, storage};
+use crate::{mail::mailbox, mail::oauth, platform::storage, vault::secrets};
 
 type ImapSession = imap::Session<imap::Connection>;
 
@@ -515,7 +515,7 @@ fn connect_imap(
         )
     })?;
     if oauth {
-        let token = crate::oauth::access_token(app, account.id)?;
+        let token = crate::mail::oauth::access_token(app, account.id)?;
         client
             .authenticate(
                 "XOAUTH2",
@@ -548,7 +548,7 @@ pub(crate) fn smtp_config(app: &AppHandle, account_id: i64) -> Result<SmtpConfig
     // OAuth identities are bound to the address the provider approved, not to
     // the editable login name. Password accounts keep their own username.
     let (username, password) = if oauth {
-        let token = crate::oauth::access_token(app, account_id)?;
+        let token = crate::mail::oauth::access_token(app, account_id)?;
         (account.email.clone(), token)
     } else {
         let password = secrets::get_secret(&secrets::account_user(account_id))?
@@ -857,7 +857,7 @@ fn sync_inbox(
         let is_read = flags.iter().any(|flag| matches!(flag, Flag::Seen));
         let is_starred = flags.iter().any(|flag| matches!(flag, Flag::Flagged));
         let size_bytes = raw.len() as i64;
-        let auth_results = crate::reputation::parse_auth_results(raw)
+        let auth_results = crate::shield::reputation::parse_auth_results(raw)
             .and_then(|auth| serde_json::to_string(&auth).ok())
             .unwrap_or_default();
 
@@ -936,12 +936,12 @@ fn sync_inbox(
         }
         // Classify attachments from their real bytes. ClamAV only runs when the
         // user has enabled it in Settings.
-        let _ = crate::attachments::scan_email_attachments(&database, email_id);
+        let _ = crate::shield::attachments::scan_email_attachments(&database, email_id);
         // Run the local Shield checks at import time. External link scans are
         // deferred until the message is opened so synchronisation stays fast.
-        let _ = crate::priority::apply_auto_priority(&database, email_id, true);
-        let _ = crate::senders::apply_to_email(&database, email_id);
-        let _ = shield::analyze_email_local(&database, email_id);
+        let _ = crate::mail::priority::apply_auto_priority(&database, email_id, true);
+        let _ = crate::mail::senders::apply_to_email(&database, email_id);
+        let _ = crate::shield::analyzer::analyze_email_local(&database, email_id);
     }
 
     let _ = session.logout();

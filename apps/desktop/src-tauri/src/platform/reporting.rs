@@ -11,7 +11,7 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
-use crate::{diagnostics, storage};
+use crate::{platform::diagnostics, platform::storage};
 
 const MAX_EVENTS: i64 = 500;
 const RETENTION_DAYS: i64 = 30;
@@ -71,6 +71,9 @@ pub fn redact(input: &str) -> String {
     }
     if let Ok(pattern) = Regex::new(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}") {
         value = pattern.replace_all(&value, "Bearer [redacted]").to_string();
+    }
+    if let Ok(pattern) = Regex::new(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+") {
+        value = pattern.replace_all(&value, "[redacted]").to_string();
     }
     if let Ok(pattern) =
         Regex::new(r"(?i)\b(?:sk|pk|rk|ghp|gho|glpat|xox[baprs]|ya29)[-_][A-Za-z0-9_-]{12,}")
@@ -357,6 +360,14 @@ mod tests {
         let redacted = redact("opened https://example.com/login?token=secret-value");
         assert!(redacted.contains("https://example.com/login"));
         assert!(!redacted.contains("token=secret-value"));
+    }
+
+    #[test]
+    fn redaction_removes_raw_jwts() {
+        let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+        let redacted = redact(&format!("Authorization failed for {jwt}"));
+        assert!(!redacted.contains("eyJ"));
+        assert!(redacted.contains("[redacted]"));
     }
 
     #[test]

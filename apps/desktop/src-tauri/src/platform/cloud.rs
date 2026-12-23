@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tungstenite::{client::IntoClientRequest, connect, http::HeaderValue, Message};
 
-use crate::{reporting, secrets, storage};
+use crate::{platform::reporting, platform::storage, vault::secrets};
 
 const SESSION_KEY: &str = "cloud_session";
 

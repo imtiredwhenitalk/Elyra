@@ -11,7 +11,7 @@ use rusqlite::{params, params_from_iter, types::Value, Connection, OptionalExten
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::storage;
+use crate::platform::storage;
 
 const FOLDERS: &[(&str, &str)] = &[
     ("Inbox", "system"),
@@ -288,7 +288,7 @@ pub(crate) fn initialize(app: &AppHandle) -> Result<(), String> {
 
     // Make sure attachment scanning columns exist before demo seeding stores
     // attachment content. `attachments::initialize` re-checks them later.
-    crate::attachments::ensure_columns(&database)?;
+    crate::shield::attachments::ensure_columns(&database)?;
 
     ensure_folders(&database)?;
 
@@ -729,7 +729,7 @@ fn seed_if_empty(database: &Connection) -> Result<(), String> {
                 1_204_224,
             )?;
         }
-        let _ = crate::priority::apply_auto_priority(database, email_id, true);
+        let _ = crate::mail::priority::apply_auto_priority(database, email_id, true);
         let auth_results = if demo.4.eq_ignore_ascii_case("Spam") {
             r#"{"spf":"fail","dkim":"fail","dmarc":"fail","source":"demo"}"#
         } else {
@@ -739,10 +739,10 @@ fn seed_if_empty(database: &Connection) -> Result<(), String> {
             "UPDATE emails SET sender_address = ?2, auth_results = ?3 WHERE id = ?1",
             params![email_id, demo_address(demo.0), auth_results],
         );
-        let _ = crate::senders::apply_to_email(database, email_id);
+        let _ = crate::mail::senders::apply_to_email(database, email_id);
         // Classify seeded attachments now so a demo reset shows the same risk
         // cards as a freshly imported mailbox.
-        let _ = crate::attachments::scan_email_attachments(database, email_id);
+        let _ = crate::shield::attachments::scan_email_attachments(database, email_id);
     }
 
     Ok(())
@@ -1138,7 +1138,7 @@ pub fn update_message(
         values.push(Value::Integer(if is_important { 1 } else { 0 }));
     }
     if let Some(priority) = priority {
-        let priority = crate::priority::normalize_priority(&priority)
+        let priority = crate::mail::priority::normalize_priority(&priority)
             .ok_or_else(|| "Unknown priority level".to_string())?;
         assignments.push("priority = ?");
         values.push(Value::Text(priority.to_string()));

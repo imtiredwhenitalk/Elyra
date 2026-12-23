@@ -2,7 +2,7 @@ use rusqlite::{params, Connection};
 use serde::Serialize;
 use tauri::AppHandle;
 
-use crate::storage;
+use crate::platform::storage;
 
 const AUDIT_RETENTION_LIMIT: i64 = 500;
 
