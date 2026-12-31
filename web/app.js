@@ -1,131 +1,153 @@
-/* Elyra marketing site — small, dependency-free enhancements. */
-(() => {
-  const root = document.documentElement;
-  root.classList.add("js");
+const menu = document.querySelector("#menu");
+function toggleMenu(open) {
+  menu.setAttribute("aria-expanded", String(open));
+  document.querySelector("header").classList.toggle("open", open);
+}
+menu.addEventListener("click", () => toggleMenu(menu.getAttribute("aria-expanded") !== "true"));
+document.addEventListener("click", (event) => {
+  if (!menu.contains(event.target)) toggleMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") toggleMenu(false);
+});
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+// Preserve deep links from older versions of the single-page site.
+if (document.body.classList.contains("index")) {
+  const links = new Map([
+    ["#changes", "releases.html"],
+    ["#download-windows", "download.html#windows"],
+    ["#download-linux", "download.html#linux"],
+    ["#download", "download.html"],
+    ["#privacy", "security.html"],
+  ]);
+  if (links.has(location.hash)) location.replace(links.get(location.hash));
+}
 
-  /* ------------------------------------------------------------ reveal */
-  const reveals = Array.from(document.querySelectorAll(".reveal"));
+function initTour(video) {
+  const panel = video.parentElement;
+  const play = panel.querySelector("[data-play]");
+  const seek = panel.querySelector("input");
+  const label = panel.querySelector("time");
+  const scene = panel.querySelector("#scene");
+  const chapters = [...document.querySelectorAll("[data-at]")];
+  const fullButtons = panel.querySelectorAll("[data-full]");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const clock = (seconds) => "0:" + String(Math.floor(seconds)).padStart(2, "0");
+  video.controls = false;
+  panel.querySelector(".controls").hidden = false;
 
-  const revealAll = () => {
-    for (const element of reveals) element.classList.add("is-visible");
-  };
-
-  if (reduceMotion.matches || !("IntersectionObserver" in window)) {
-    revealAll();
-  } else {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
-    );
-
-    for (const element of reveals) observer.observe(element);
-
-    // Anything already on screen should appear without waiting for a scroll.
-    window.requestAnimationFrame(() => {
-      const viewport = window.innerHeight || 800;
-      for (const element of reveals) {
-        if (element.getBoundingClientRect().top < viewport * 0.94) {
-          element.classList.add("is-visible");
-        }
+  function update() {
+    const current = video.currentTime;
+    seek.value = current;
+    label.textContent = clock(current) + " / 0:20";
+    const active = chapters.filter((item) => Number(item.dataset.at) <= current).pop() || chapters[0];
+    chapters.forEach((item) => item.setAttribute("aria-pressed", String(item === active)));
+    scene.textContent = active.textContent.trim();
+    panel.classList.toggle("playing", !video.paused);
+    play.setAttribute("aria-label", video.paused ? "Play demo" : "Pause demo");
+  }
+  async function start(at) {
+    if (at !== undefined) video.currentTime = at;
+    try {
+      await video.play();
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        video.controls = true;
+        panel.querySelector(".controls").hidden = true;
+        scene.innerHTML = '<a href="media/tour.mp4">Open MP4</a>';
       }
-    });
-  }
-
-  /* ------------------------------------------------------------ header */
-  const header = document.querySelector("[data-header]");
-  if (header) {
-    let ticking = false;
-
-    const syncHeader = () => {
-      header.classList.toggle("scrolled", window.scrollY > 8);
-      ticking = false;
-    };
-
-    syncHeader();
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (ticking) return;
-        ticking = true;
-        window.requestAnimationFrame(syncHeader);
-      },
-      { passive: true },
-    );
-  }
-
-  /* --------------------------------------------------------- mobile nav */
-  const menuButton = document.querySelector("[data-menu]");
-  const nav = document.querySelector("[data-nav]");
-
-  if (header && menuButton && nav) {
-    const setMenu = (open) => {
-      header.classList.toggle("nav-open", open);
-      menuButton.setAttribute("aria-expanded", String(open));
-      menuButton.setAttribute("aria-label", open ? "Close menu" : "Open menu");
-    };
-
-    menuButton.addEventListener("click", (event) => {
-      event.stopPropagation();
-      setMenu(!header.classList.contains("nav-open"));
-    });
-
-    nav.addEventListener("click", (event) => {
-      if (event.target.closest("a")) setMenu(false);
-    });
-
-    document.addEventListener("click", (event) => {
-      if (!header.contains(event.target)) setMenu(false);
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") setMenu(false);
-    });
-
-    const wide = window.matchMedia("(min-width: 861px)");
-    const onWide = (event) => {
-      if (event.matches) setMenu(false);
-    };
-    if (typeof wide.addEventListener === "function") {
-      wide.addEventListener("change", onWide);
-    } else if (typeof wide.addListener === "function") {
-      wide.addListener(onWide);
     }
   }
-
-  /* -------------------------------------------------------------- year */
-  const year = new Date().getFullYear();
-  for (const element of document.querySelectorAll("[data-year]")) {
-    element.textContent = String(year);
+  const toggle = () => (video.paused ? start() : video.pause());
+  play.addEventListener("click", toggle);
+  video.addEventListener("click", () => {
+    if (!video.controls) toggle();
+  });
+  for (const event of ["timeupdate", "pause", "play", "ended", "seeked"])
+    video.addEventListener(event, update);
+  seek.addEventListener("input", () => {
+    video.currentTime = Number(seek.value);
+  });
+  function focusTour() {
+    panel.scrollIntoView({ behavior: reduced.matches ? "instant" : "smooth", block: "center" });
   }
-
-  /* -------------------------------------------------------------- faq */
-  const faq = document.querySelector(".faq-list");
-  if (faq) {
-    faq.addEventListener("toggle", (event) => {
-      const opened = event.target;
-      if (!(opened instanceof HTMLDetailsElement) || !opened.open) return;
-      for (const details of faq.querySelectorAll("details[open]")) {
-        if (details !== opened) details.open = false;
-      }
-    }, true);
-  }
-
-  /* -------------------------------------------------------- download CTA */
-  // The primary hero button scrolls to the download section. Once a visitor
-  // is there, the direct MSI link is the loudest action on the page.
-  const primary = document.querySelector("[data-primary-download]");
-  if (primary) {
-    primary.addEventListener("click", () => {
-      const msi = document.querySelector(".download-primary");
-      if (msi) window.setTimeout(() => msi.focus({ preventScroll: true }), 450);
+  document.querySelector("[data-watch]").addEventListener("click", (event) => {
+    event.preventDefault();
+    focusTour();
+    start(0);
+    play.focus({ preventScroll: true });
+  });
+  chapters.forEach((item) =>
+    item.addEventListener("click", () => {
+      start(Number(item.dataset.at));
+      if (panel.getBoundingClientRect().top < 0) focusTour();
+    }),
+  );
+  function fullState() {
+    const expanded = !!document.fullscreenElement || panel.classList.contains("expanded");
+    fullButtons.forEach((button) => {
+      button.setAttribute("aria-label", expanded ? "Exit full screen" : "Expand demo");
+      button
+        .querySelector("use")
+        .setAttribute("href", "media/icons.svg#" + (expanded ? "minimize" : "maximize"));
     });
+    document.body.classList.toggle("overlay", panel.classList.contains("expanded"));
   }
-})();
+  function collapse() {
+    panel.classList.remove("expanded");
+    fullState();
+  }
+  fullButtons.forEach((button) =>
+    button.addEventListener("click", async () => {
+      if (panel.classList.contains("expanded")) return collapse();
+      if (document.fullscreenElement) return document.exitFullscreen();
+      try {
+        await panel.requestFullscreen();
+      } catch {
+        panel.classList.add("expanded");
+        fullState();
+      }
+    }),
+  );
+  document.addEventListener("fullscreenchange", fullState);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") collapse();
+  });
+}
+
+function initDocs(search) {
+  const notice = document.querySelector("[data-result]");
+  const sections = [...document.querySelectorAll(".reading section")];
+  const links = document.querySelectorAll("aside a");
+  function filter() {
+    const term = search.value
+      .toLowerCase()
+      .trim()
+      .replace(/\bbackups\b/g, "backup");
+    let count = 0;
+    for (const section of sections) {
+      section.hidden = !section.textContent.toLowerCase().includes(term);
+      if (!section.hidden) count++;
+      section.querySelectorAll("details").forEach((item) => {
+        if (term) item.open = item.textContent.toLowerCase().includes(term);
+        else item.open = item.hasAttribute("data-open");
+      });
+    }
+    notice.hidden = !term;
+    notice.textContent = count
+      ? count + (count === 1 ? " section found" : " sections found")
+      : "No matching guides. Try “Linux”, “OAuth” or “Vault”.";
+  }
+  document.querySelectorAll("details[open]").forEach((item) => (item.dataset.open = ""));
+  search.addEventListener("input", filter);
+  links.forEach((link) =>
+    link.addEventListener("click", () => {
+      search.value = "";
+      filter();
+    }),
+  );
+}
+const video = document.querySelector("video");
+if (video) initTour(video);
+const search = document.querySelector(".search input");
+if (search) initDocs(search);

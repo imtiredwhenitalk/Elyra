@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documentation · Elyra</title>
+    <meta
+      name="description"
+      content="Install Elyra, connect a mailbox, set up Security Vault and find troubleshooting guides."
+    />
+    <meta name="theme-color" content="#f9f8ee" />
+    <meta property="og:image" content="https://imtiredwhenitalk.github.io/Elyra/media/inbox.png" />
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css?v=2" />
+    <script defer src="app.js?v=2"></script>
+  </head>
+  <body class="docs">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <nav id="navigation" aria-label="Main">
+        <a href="./">Overview</a>
+        <a href="security.html">Security</a>
+        <a href="docs.html" aria-current="page">Docs</a>
+        <a href="releases.html">Releases</a>
+      </nav>
+      <div class="tools">
+        <a class="github" href="https://github.com/imtiredwhenitalk/Elyra"
+          >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+        <a class="btn small" href="download.html"
+          >Download <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+        ></a>
+        <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#menu" /></svg
+          ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#x" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="intro">
+        <div class="eyebrow">Documentation</div>
+        <h1>Find your <em>way.</em></h1>
+        <label class="search"
+          ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#search" /></svg
+          ><input
+            type="search"
+            aria-label="Search guides"
+            placeholder="Search setup, accounts, backups…"
+            autocomplete="off"
+        /></label>
+        <a class="link" href="https://github.com/imtiredwhenitalk/Elyra/tree/main/docs/ua" lang="uk"
+          >Документація українською
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+      </section>
+      <div class="wrap split">
+        <aside>
+          <a href="#install"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg>
+            Installation</a
+          ><a href="#accounts"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#inbox" /></svg> Mail
+            accounts</a
+          ><a href="#inbox"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#star" /></svg> Using the
+            inbox</a
+          ><a href="#trouble"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#settings-2" /></svg>
+            Troubleshooting</a
+          ><a href="#reference"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#book-open" /></svg> All
+            guides</a
+          >
+        </aside>
+        <div class="reading">
+          <p data-result role="status" hidden></p>
+          <section id="install">
+            <h2>Installation</h2>
+            <p>
+              Get a package for your operating system from <a href="download.html">Downloads</a>. Use the
+              MSI, AppImage or DEB checksums to verify the file.
+            </p>
+            <details open>
+              <summary>Windows 10 and 11</summary>
+              <p>
+                Run the 64-bit EXE installer and follow the setup steps. For a managed installation use the
+                MSI. Open Elyra from the Start menu.
+              </p>
+            </details>
+            <details>
+              <summary>Linux AppImage</summary>
+              <p>Open a terminal in the download folder and run</p>
+              <pre>
+chmod +x Elyra-0.8.12-x64.AppImage
+./Elyra-0.8.12-x64.AppImage</pre>
+              <p>
+                If your distribution lacks FUSE support, see the
+                <a href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/linux.md"
+                  >Linux guide</a
+                >.
+              </p>
+            </details>
+            <details>
+              <summary>Debian or Ubuntu</summary>
+              <p>Open a terminal in the folder containing the package.</p>
+              <pre>sudo apt install ./Elyra-0.8.12-x64.deb</pre>
+            </details>
+            <p>
+              Choose <b>Continue offline</b> at first launch to try the sample inbox. You can connect Elyra
+              Cloud later in Settings.
+            </p>
+          </section>
+          <section id="accounts">
+            <h2>Connect a mailbox</h2>
+            <ol>
+              <li>Open <b>Settings → Mail accounts → Add account</b> and choose a provider.</li>
+              <li>
+                For Gmail or Outlook, choose OAuth when available and complete sign-in with your provider.
+                For IMAP/SMTP, use the provider’s server details and an app password if required.
+              </li>
+              <li>
+                Choose <b>Test connection</b>, then <b>Sync</b>. New messages will appear in the inbox.
+              </li>
+            </ol>
+            <p>
+              On Linux, check <b>Settings → Test keyring</b> first. If you have enabled
+              <a href="security.html#vault">Security Vault</a>, unlock it before connecting.
+            </p>
+            <a class="link" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/oauth.md"
+              >OAuth setup guide
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+          </section>
+          <section id="inbox">
+            <h2>Using the inbox</h2>
+            <p>
+              Search by sender or subject. Use <b>Advanced</b> to narrow results by folder, date or
+              priority. Star a message to keep it in <b>Starred</b>, or snooze it until later.
+            </p>
+            <p>
+              Open <b>Compose</b> to start a new email. Choose a sending account, enter the recipient and
+              subject, then send or save a draft.
+            </p>
+            <a class="link" href="index.html#tour"
+              >Watch the 20-second tour
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#circle-play" /></svg
+            ></a>
+          </section>
+          <section id="trouble">
+            <h2>Troubleshooting</h2>
+            <details>
+              <summary>Why is sync paused?</summary>
+              <p>
+                Check your connection, unlock the keyring or Vault, then retry Sync. If authorization has
+                expired, reconnect the account with your provider.
+              </p>
+            </details>
+            <details>
+              <summary>Can I recover a lost Vault password?</summary>
+              <p>
+                There is no password reset. A backup requires the password used to create it. Read the
+                <a href="security.html#vault">backup and restore instructions</a> before switching.
+              </p>
+            </details>
+            <details>
+              <summary>How do I update Elyra?</summary>
+              <p>
+                Use the <a href="download.html">manual installer</a> for release 0.8.12. This release has no
+                signed in-app update manifest.
+              </p>
+            </details>
+          </section>
+          <section id="reference">
+            <h2>All guides</h2>
+            <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/user-guide.md"
+              >User guide
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/linux.md"
+              >Linux installation
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/oauth.md"
+              >OAuth providers
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/security.md"
+              >Security and privacy
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/troubleshooting.md"
+              >Troubleshooting
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/development.md"
+              >Build from source
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/ARCHITECTURE.md"
+              >Desktop architecture
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/reference/configuration.md"
+              >Configuration reference
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/reference/tauri-commands.md"
+              >Tauri commands
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <span>Open source · MIT license</span>
+      <a href="docs.html">Documentation</a>
+      <a href="security.html">Security</a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra/issues"
+        >Support <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra"
+        >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+    </footer>
+  </body>
+</html>

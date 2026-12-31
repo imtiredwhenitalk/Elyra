@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security and privacy · Elyra</title>
+    <meta
+      name="description"
+      content="Understand where Elyra stores mail, how Shield reviews messages and when to use Security Vault."
+    />
+    <meta name="theme-color" content="#f9f8ee" />
+    <meta property="og:image" content="https://imtiredwhenitalk.github.io/Elyra/media/inbox.png" />
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css?v=2" />
+    <script defer src="app.js?v=2"></script>
+  </head>
+  <body class="security">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <nav id="navigation" aria-label="Main">
+        <a href="./">Overview</a>
+        <a href="security.html" aria-current="page">Security</a>
+        <a href="docs.html">Docs</a>
+        <a href="releases.html">Releases</a>
+      </nav>
+      <div class="tools">
+        <a class="github" href="https://github.com/imtiredwhenitalk/Elyra"
+          >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+        <a class="btn small" href="download.html"
+          >Download <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+        ></a>
+        <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#menu" /></svg
+          ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#x" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="intro">
+        <div class="eyebrow">Privacy &amp; security</div>
+        <h1>Know what <em>stays local.</em></h1>
+        <p>
+          Your mailbox cache lives on your computer. Choose where to keep credentials and when to connect
+          external services.
+        </p>
+      </section>
+      <div class="wrap split">
+        <aside>
+          <a href="#storage"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#hard-drive" /></svg> Local
+            data</a
+          ><a href="#vault"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#lock-keyhole" /></svg> Security
+            Vault</a
+          ><a href="#shield"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#shield-check" /></svg> Elyra
+            Shield</a
+          ><a href="#network"
+            ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#globe" /></svg> Network
+            access</a
+          >
+        </aside>
+        <div class="reading">
+          <section id="storage">
+            <h2>Local data</h2>
+            <p>
+              Elyra caches mail in SQLite on your device. You can search downloaded messages offline.
+              Sending and syncing still require a connection to your mail provider.
+            </p>
+            <p>
+              Anyone with access to your unlocked computer may be able to read cached mail. Use device
+              encryption and a screen lock to protect the rest of the workspace.
+            </p>
+          </section>
+          <section id="vault">
+            <h2>Security Vault</h2>
+            <p>
+              By default, Elyra stores credentials in Windows Credential Manager or Linux Secret Service. On
+              Linux, unlock GNOME Keyring or KDE Wallet and use <b>Settings → Test keyring</b> before
+              importing.
+            </p>
+            <div class="note">
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#key-round" /></svg>
+              <div>
+                <b>Before you switch</b><br />Version 0.8.12 has no master password reset and no switch back
+                to the system keyring. Store your password somewhere safe.
+              </div>
+            </div>
+            <ol>
+              <li>
+                Open <b>Settings → Elyra Security Vault</b>. Enter and confirm a master password of at least
+                12 characters.
+              </li>
+              <li>
+                Choose <b>Create and import</b> to copy passwords, tokens and private keys. System originals
+                remain and may become outdated. Creating an empty vault skips this step.
+              </li>
+              <li>
+                Use <b>Save encrypted backup</b> to write a .elyravault file to Downloads. Keep a separate
+                copy of the matching workspace database.
+              </li>
+            </ol>
+            <p>
+              Vault uses Argon2id and AES-256-GCM. It locks on startup, after five minutes or when you
+              select <b>Lock now</b>. Locking prevents new credential access. Cached mail and existing
+              connections may remain available.
+            </p>
+            <details>
+              <summary>How do I restore a backup?</summary>
+              <p>
+                Unlock the destination vault if it exists. Choose <b>Restore encrypted backup</b>, select
+                the file and enter the backup password. Elyra checks account identities and key
+                fingerprints, then fills missing entries. Existing entries stay unchanged. Old backups may
+                restore deleted credentials.
+              </p>
+            </details>
+          </section>
+          <section id="shield">
+            <h2>Elyra Shield</h2>
+            <p>
+              Open a message to review local checks on sender information and links. A clean result cannot
+              guarantee safety. Confirm unexpected requests with the sender before opening attachments or
+              sharing information.
+            </p>
+            <a class="link" href="index.html#tour"
+              >Watch the inbox tour
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#circle-play" /></svg
+            ></a>
+          </section>
+          <section id="network">
+            <h2>Network access</h2>
+            <p>
+              Use <b>Continue offline</b> to explore the demo without an Elyra Cloud account. Provider sync,
+              update checks and cloud features use the network. External checks can send data to services
+              such as VirusTotal and Google Safe Browsing. Review those settings before enabling them.
+            </p>
+            <a class="link" href="https://github.com/imtiredwhenitalk/Elyra/blob/main/docs/en/security.md"
+              >Read the security model
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <span>Open source · MIT license</span>
+      <a href="docs.html">Documentation</a>
+      <a href="security.html">Security</a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra/issues"
+        >Support <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra"
+        >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+    </footer>
+  </body>
+</html>

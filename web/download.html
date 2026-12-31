@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Download Elyra · Elyra</title>
+    <meta
+      name="description"
+      content="Get Elyra 0.8.12 for Windows and Linux with direct installer links and verification instructions."
+    />
+    <meta name="theme-color" content="#f9f8ee" />
+    <meta property="og:image" content="https://imtiredwhenitalk.github.io/Elyra/media/inbox.png" />
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css?v=2" />
+    <script defer src="app.js?v=2"></script>
+  </head>
+  <body class="download">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <nav id="navigation" aria-label="Main">
+        <a href="./">Overview</a>
+        <a href="security.html">Security</a>
+        <a href="docs.html">Docs</a>
+        <a href="releases.html">Releases</a>
+      </nav>
+      <div class="tools">
+        <a class="github" href="https://github.com/imtiredwhenitalk/Elyra"
+          >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+        <a class="btn small" href="download.html"
+          >Download <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+        ></a>
+        <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#menu" /></svg
+          ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#x" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="intro">
+        <a class="badge" href="releases.html"
+          ><b></b> Stable release · 0.8.12
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-right" /></svg
+        ></a>
+        <h1>Get <em>Elyra.</em></h1>
+        <p>Free and open source for Windows and Linux.</p>
+      </section>
+      <div class="wrap downloads">
+        <div class="grid two">
+          <section id="windows" class="sheet">
+            <svg class="icon" aria-hidden="true"><use href="media/icons.svg#monitor" /></svg>
+            <h2>Windows</h2>
+            <p>Windows 10 or 11 · x64</p>
+            <a
+              class="btn"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-latest-x64-setup.exe"
+              ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg> Download
+              .exe</a
+            >
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-latest-x64.msi"
+              >MSI installer
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-latest-x64.msi.sha256"
+              >MSI checksum
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#file-text" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-Launcher-x64.exe"
+              >Elyra Launcher
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+            ></a>
+          </section>
+          <section id="linux" class="sheet">
+            <svg class="icon" aria-hidden="true"><use href="media/icons.svg#laptop" /></svg>
+            <h2>Linux</h2>
+            <p>64-bit · x86_64</p>
+            <a
+              class="btn"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-0.8.12-x64.AppImage"
+              ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg> Download
+              AppImage</a
+            >
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-0.8.12-x64.deb"
+              >Debian / Ubuntu .deb
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-0.8.12-x64.AppImage.sha256"
+              >AppImage checksum
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#file-text" /></svg
+            ></a>
+            <a
+              class="row"
+              href="https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-0.8.12-x64.deb.sha256"
+              >DEB checksum
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#file-text" /></svg
+            ></a>
+          </section>
+        </div>
+        <div class="note">
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#refresh-cw" /></svg>
+          <div>
+            <b>Updating to 0.8.12?</b> Download the installer here. This release has no signed in-app update
+            manifest. <a href="releases.html">See release notes</a>.
+          </div>
+        </div>
+        <details>
+          <summary>How do I verify my download?</summary>
+          <p>
+            Save the matching SHA-256 checksum beside the installer. Run the command from that folder. For
+            Windows, compare the result with the downloaded MSI checksum.
+          </p>
+          <b>PowerShell · MSI</b>
+          <pre>Get-FileHash .\Elyra-latest-x64.msi -Algorithm SHA256</pre>
+          <b>Linux · AppImage</b>
+          <pre>sha256sum -c Elyra-0.8.12-x64.AppImage.sha256</pre>
+          <b>Linux · DEB</b>
+          <pre>sha256sum -c Elyra-0.8.12-x64.deb.sha256</pre>
+          <p>
+            Stop if the checksums differ. Download the files again from the
+            <a href="https://github.com/imtiredwhenitalk/Elyra/releases/tag/v0.8.12">official release</a>.
+          </p>
+        </details>
+        <details>
+          <summary>Which file should I use?</summary>
+          <p>
+            On Windows, choose EXE for a personal install or MSI for a managed installation. On Debian and
+            Ubuntu use the DEB package. For other supported Linux distributions choose AppImage and mark it
+            executable. There is no macOS build.
+          </p>
+          <a class="link" href="docs.html#install"
+            >Read the installation guide
+            <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-right" /></svg
+          ></a>
+        </details>
+      </div>
+    </main>
+    <footer>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <span>Open source · MIT license</span>
+      <a href="docs.html">Documentation</a>
+      <a href="security.html">Security</a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra/issues"
+        >Support <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra"
+        >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+    </footer>
+  </body>
+</html>
