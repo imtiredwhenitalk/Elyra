@@ -36,7 +36,7 @@ It connects multiple email providers (Gmail, Proton Mail, Outlook and others) an
 | Layer | Technology | Purpose / notes |
 |---|---|---|
 | Desktop app | Rust + Tauri | Fast, low RAM usage, good security baseline |
-| UI | Static HTML, CSS, JavaScript | The shipped 0.5.1 interface. React + TypeScript is the intended future direction (not implemented) |
+| UI | Static HTML, CSS, JavaScript | The shipped 0.8.12 interface. React + TypeScript is the intended future direction (not implemented) |
 | Backend | Rust | Security, concurrency, productivity |
 | Crypto | Rust | Memory safety, crypto ecosystem |
 | Local database | SQLite | Local cache, index, settings |
@@ -49,7 +49,7 @@ It connects multiple email providers (Gmail, Proton Mail, Outlook and others) an
 
 ## Project layout
 
-This is the actual 0.5.1 layout. See [`docs/en/ARCHITECTURE.md`](docs/en/ARCHITECTURE.md) for the full explanation. Documentation is available in English (`docs/en/`) and Ukrainian (`docs/ua/`); choose a language at [`docs/README.md`](docs/README.md).
+This is the actual 0.8.12 layout. See [`docs/en/ARCHITECTURE.md`](docs/en/ARCHITECTURE.md) for the full explanation. Documentation is available in English (`docs/en/`) and Ukrainian (`docs/ua/`); choose a language at [`docs/README.md`](docs/README.md).
 
 ```text
 Elyra/

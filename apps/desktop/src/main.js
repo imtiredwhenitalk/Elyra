@@ -1649,7 +1649,7 @@ function renderUpdates() {
 
   if (check) check.disabled = state.updateBusy;
   if (install) install.disabled = state.updateBusy;
-  if (current) current.textContent = status?.currentVersion || "0.5.1";
+  if (current) current.textContent = status?.currentVersion || "0.8.12";
 
   if (!status) {
     if (badge) {

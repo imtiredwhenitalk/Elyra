@@ -33,6 +33,13 @@ pub struct AppDiagnostics {
 pub fn get_changelog() -> Vec<ChangeEntry> {
     vec![
         ChangeEntry {
+            version: "0.8.12",
+            date: "2026-12-31",
+            title: "Elyra Security Vault",
+            detail: "Import credentials, lock the vault and save encrypted backups in Settings.",
+            status: "ready",
+        },
+        ChangeEntry {
             version: "0.5.0",
             date: "2026-11-26",
             title: "Local diagnostics",

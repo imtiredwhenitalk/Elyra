@@ -188,9 +188,9 @@ jobs:
 
           # tauri.conf.json intentionally keeps an empty pubkey placeholder;
           # the real key is the compile-time Rust constant. Confirm it exists.
-          $updatesSource = Get-Content (Join-Path $env:GITHUB_WORKSPACE "apps/desktop/src-tauri/src/updates.rs") -Raw
+          $updatesSource = Get-Content (Join-Path $env:GITHUB_WORKSPACE "apps/desktop/src-tauri/src/platform/updates.rs") -Raw
           if ($updatesSource -notmatch 'UPDATE_PUBLIC_KEY:\s*&str\s*=\s*"([^"]+)"' -or [string]::IsNullOrWhiteSpace($Matches[1])) {
-            throw "apps/desktop/src-tauri/src/updates.rs has no UPDATE_PUBLIC_KEY; the updater cannot verify signed releases."
+            throw "apps/desktop/src-tauri/src/platform/updates.rs has no UPDATE_PUBLIC_KEY; the updater cannot verify signed releases."
           }
           Write-Host "Validated latest.json ($($platforms.Count) platform entries) against the embedded updater public key."
 
@@ -208,3 +208,4 @@ jobs:
           generate_release_notes: true
           files: |
             dist/Elyra-*
+            dist/latest.json

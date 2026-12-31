@@ -1,4 +1,5 @@
 import { createCryptoCard } from "../components/CryptoCard.js";
+import { mountVault } from "../components/Vault.js";
 import { invoke } from "../services/tauri.js";
 import {
   connectIntegration,
@@ -454,6 +455,16 @@ export function mountSecurityPage(container) {
       <button class="security-action" data-security-refresh type="button">Run checks <span>→</span></button>
     </div>
 
+    <div class="security-status-panel">
+      <div>
+        <small>Linux Secret Service · Windows Credential Manager</small>
+        <strong>System keyring</strong>
+        <span data-vault-result role="status">Test saving, reading and removing a temporary entry. Your system may ask you to unlock the keyring.</span>
+      </div>
+      <button class="security-action" data-vault-check type="button">Test keyring</button>
+    </div>
+    <section class="security-card vault-panel" data-local-vault></section>
+
     <div class="shield-summary" data-shield-summary></div>
 
     <section class="security-card">
@@ -501,6 +512,29 @@ export function mountSecurityPage(container) {
     </div>
   `;
   container.append(section);
+  mountVault(section.querySelector("[data-local-vault]"));
+  const vaultButton = section.querySelector("[data-vault-check]");
+  const vaultResult = section.querySelector("[data-vault-result]");
+  vaultButton.addEventListener("click", async () => {
+    vaultButton.disabled = true;
+    vaultResult.textContent = "Checking the system keyring…";
+    try {
+      const [backend, outcome] = await invoke("check_security_vault");
+      const messages = {
+        ready: "Saved, read and removed the temporary entry.",
+        write_failed: "Could not save a test entry. Check that the keyring is running and unlocked.",
+        read_failed: "Could not verify the saved value. The temporary entry was removed.",
+        cleanup_failed: "Cleanup failed. A temporary vault-probe entry may remain in the keyring.",
+      };
+      vaultResult.textContent = backend === "preview"
+        ? "Open the Elyra desktop app to test the system keyring."
+        : `${backend} · ${messages[outcome] ?? "Check unavailable."}`;
+    } catch {
+      vaultResult.textContent = "Vault check unavailable on this device.";
+    } finally {
+      vaultButton.disabled = false;
+    }
+  });
   section.append(createCryptoCard());
 
   section.querySelector("[data-external-scan]").addEventListener("change", async (event) => {
