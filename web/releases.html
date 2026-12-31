@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Release notes · Elyra</title>
+    <meta
+      name="description"
+      content="What changed in Elyra 0.8.12 and how to get the latest desktop app."
+    />
+    <meta name="theme-color" content="#f9f8ee" />
+    <meta property="og:image" content="https://imtiredwhenitalk.github.io/Elyra/media/inbox.png" />
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css?v=2" />
+    <script defer src="app.js?v=2"></script>
+  </head>
+  <body class="releases">
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <nav id="navigation" aria-label="Main">
+        <a href="./">Overview</a>
+        <a href="security.html">Security</a>
+        <a href="docs.html">Docs</a>
+        <a href="releases.html" aria-current="page">Releases</a>
+      </nav>
+      <div class="tools">
+        <a class="github" href="https://github.com/imtiredwhenitalk/Elyra"
+          >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+        <a class="btn small" href="download.html"
+          >Download <svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg
+        ></a>
+        <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#menu" /></svg
+          ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#x" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="intro">
+        <div class="eyebrow">Release notes</div>
+        <h1>What’s <em>new.</em></h1>
+        <p>Follow the changes to your desktop inbox.</p>
+      </section>
+      <div class="wrap history">
+        <article class="sheet">
+          <span class="eyebrow">Latest · 31 December 2026</span>
+          <h2>0.8.12 · Security Vault</h2>
+          <p>
+            Store credentials in an optional local vault. Import system entries, lock them after five
+            minutes and save encrypted backups. The original system entries remain in place.
+          </p>
+          <ul>
+            <li>Test the active Linux Secret Service provider with a temporary entry.</li>
+            <li>Send mail through SMTP with XOAUTH2 for OAuth accounts.</li>
+            <li>Updated Shield, server authentication, storage and dependencies.</li>
+            <li>Reorganized the Rust code into mail, platform, shield and vault modules.</li>
+          </ul>
+          <p>Use the installer for this release. Signed in-app updates are unavailable for 0.8.12.</p>
+          <div class="actions">
+            <a class="btn" href="download.html"
+              ><svg class="icon" aria-hidden="true"><use href="media/icons.svg#download" /></svg> Download
+              0.8.12</a
+            ><a class="link" href="https://github.com/imtiredwhenitalk/Elyra/compare/v0.5.1...v0.8.12"
+              >Full changelog
+              <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+            ></a>
+          </div>
+        </article>
+        <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/releases/tag/v0.5.1"
+          >0.5.1 · Desktop updates
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+        <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/releases/tag/v0.5.0"
+          >0.5.0 · OAuth and advanced search
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+        <a class="row" href="https://github.com/imtiredwhenitalk/Elyra/releases"
+          >All releases on GitHub
+          <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+        ></a>
+      </div>
+    </main>
+    <footer>
+      <a class="brand" href="./"><img src="favicon.svg" alt="" width="38" height="38" />Elyra</a>
+      <span>Open source · MIT license</span>
+      <a href="docs.html">Documentation</a>
+      <a href="security.html">Security</a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra/issues"
+        >Support <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+      <a href="https://github.com/imtiredwhenitalk/Elyra"
+        >GitHub <svg class="icon" aria-hidden="true"><use href="media/icons.svg#arrow-up-right" /></svg
+      ></a>
+    </footer>
+  </body>
+</html>
