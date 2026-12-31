@@ -2433,6 +2433,28 @@ body[data-theme="oled"] .sender-avatar {
   white-space: nowrap;
 }
 
+.vault-panel [hidden] { display: none !important; }
+.vault-panel fieldset, .vault-panel label {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 10px 0;
+}
+.vault-panel input {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg-elevated);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 9px;
+}
+.vault-panel summary { cursor: pointer; }
+.vault-panel p { overflow-wrap: anywhere; line-height: 1.5; }
+.vault-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
 .security-status-panel,
 .audit-panel {
   margin-top: 13px;

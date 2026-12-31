@@ -546,6 +546,7 @@ async function fallbackFingerprint(value) {
 
 function changelog() {
   return [
+    { version: "0.8.12", date: "2026-12-31", title: "Elyra Security Vault", detail: "Import credentials, lock the vault and save encrypted backups in Settings.", status: "ready" },
     { version: "0.5.0", date: "2026-11-28", title: "Provider OAuth with PKCE", detail: "Connect Gmail or Outlook with Authorization Code + PKCE. Tokens stay in the OS keychain, IMAP sync uses XOAUTH2, and reconnect/revoke are available in Settings.", status: "ready" },
     { version: "0.5.0", date: "2026-11-28", title: "Dependency security", detail: "Upgraded JWT, TLS, Tauri/GTK and IMAP dependencies to clear all 13 Dependabot alerts, with weekly update PRs enabled.", status: "ready" },
     { version: "0.4.0", date: "2026-11-26", title: "Reliability & UX", detail: "Local diagnostics with redacted exports, advanced search filters, an offline outbox with sync status, and accessible confirmations.", status: "ready" },
@@ -1208,7 +1209,7 @@ function fallbackCheckForUpdates() {
   const status = {
     status: "upToDate",
     available: false,
-    currentVersion: "0.5.0",
+    currentVersion: "0.8.12",
     latestVersion: null,
     publishedAt: null,
     notes: null,
@@ -1818,6 +1819,10 @@ function fallbackInvoke(command, args = {}) {
       throw new Error("Encryption public-key imports require the native desktop runtime.");
     case "fingerprint":
       return fallbackFingerprint(args.value);
+    case "vault_status":
+      return Promise.resolve("unavailable");
+    case "check_security_vault":
+      return Promise.resolve(["preview", "unavailable"]);
     case "get_security_status":
       return Promise.resolve({
         status: "protected",

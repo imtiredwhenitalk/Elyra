@@ -106,7 +106,8 @@ impl MailService {
         })
     }
 
-    /// A relay that is explicitly disabled, for tests and local tooling.
+    /// A disabled relay for tests.
+    #[cfg(test)]
     pub(crate) fn unconfigured() -> Self {
         Self { config: None }
     }

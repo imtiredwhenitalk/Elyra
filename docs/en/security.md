@@ -51,8 +51,24 @@ treating the webview as a hardened boundary.
 
 ### Desktop ↔ OS keychain
 
-Secrets are stored with `keyring` 3 using the `windows-native` backend, which
-maps to Windows Credential Manager.
+By default, `keyring` 3 uses Windows Credential Manager or the Linux Secret
+Service over D-Bus. The keychain entries below describe this default mode.
+
+**Elyra Security Vault** is optional. In Settings, **Create and import** copies
+the current workspace's credentials into a single AES-256-GCM encrypted record
+in SQLite. The system originals remain accessible to the OS and can become stale.
+**Create empty vault** skips those entries. Both choices switch future secret
+access to the vault. There is no password reset or switch back in this version.
+Use at least 12 characters. Argon2id derives the key with a random 16-byte salt,
+64 MiB of memory, three passes and one lane. The vault locks at startup, on
+request or five minutes after unlock. Locking blocks new secret reads and writes.
+It does not close active connections, hide cached mail or encrypt the whole database.
+
+**Save encrypted backup** writes a new `.elyravault` file to Downloads.
+Keep the matching workspace database separately. **Restore missing entries**
+requires the backup password and matching account IDs and key fingerprints.
+It leaves existing secrets intact. A fresh vault adopts the backup password.
+Restoring an old backup can reintroduce deleted credentials.
 
 - Service: `com.elyra.desktop`
 - Cloud session entry: `cloud_session`

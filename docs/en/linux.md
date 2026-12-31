@@ -3,7 +3,7 @@
 
 # Linux
 
-Elyra 0.5.1 ships a 64-bit Linux desktop build from the same Tauri 2 source as
+Elyra 0.8.12 ships a 64-bit Linux desktop build from the same Tauri 2 source as
 the Windows app. The `Release Linux` workflow (`.github/workflows/linux-release.yml`)
 builds an **AppImage**, a **Debian package** and a **Flatpak bundle** for
 `x86_64` on every `v*` tag and on manual dispatch, with stable asset names and
@@ -98,9 +98,8 @@ persisted data directory (`~/.var/app/com.elyra.desktop/.local/share/com.elyra.d
 so it survives updates. No home directory or arbitrary host filesystem access is
 granted.
 
-If the secret service is unavailable inside the sandbox, cloud sign-in may be
-unavailable and secrets fall back to the same local behaviour as a non-Flatpak
-install; local mail and app-password IMAP/SMTP accounts keep working. Flathub
+If Secret Service is unavailable inside the sandbox, saved system credentials
+cannot be used. An unlocked local [Vault](security.md) works independently. Flathub
 submission is not automated yet — the manifest and metainfo are ready for a
 maintainer-owned submission.
 
@@ -125,7 +124,7 @@ not a pinned trust anchor. For an immutable build or an AUR submission, point
 at a versioned asset instead:
 
 ```sh
-ELYRA_APPIMAGE_URL=https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.5.0/Elyra-0.5.1-x64.AppImage \
+ELYRA_APPIMAGE_URL=https://github.com/imtiredwhenitalk/Elyra/releases/download/v0.8.12/Elyra-0.8.12-x64.AppImage \
   makepkg -si
 ```
 
@@ -307,8 +306,17 @@ Flathub is still maintainer-owned: a Flathub build would replace the prebuilt
 | `Can't detect any appindicator library` | Install `libayatana-appindicator3-dev` (build) and its runtime package, or `libappindicator-gtk3` on Arch. |
 | Blank window after launch | Check WebKitGTK and icon packages, then run from a terminal for webview errors. Software rendering may be needed on remote desktops. |
 | Elyra is missing from the application menu | Install the `.deb` or PKGBUILD rather than a bare AppImage; run `desktop-file-validate` and check that `elyra.png` is in `hicolor/256x256/apps`. |
-| Keychain or secret storage fails on Linux | The current keyring integration is Windows-only in the Cargo features; secrets may fall back to environment variables or be unavailable. Track this as a separate Linux hardening item before relying on cloud sign-in. |
+| Keychain or secret storage fails on Linux | Unlock GNOME Keyring or KDE Wallet and enable Secret Service. Run **Settings → Test keyring**. Restricted access to /proc may hide the provider name. |
 | Checksum mismatch | Re-download the asset and confirm the `.sha256` file came from the same release. Never bypass a real mismatch. |
+
+For a live integration test, run each command in its corresponding desktop
+session with an unlocked test keyring. Each test checks the D-Bus owner and
+writes, reads and removes a unique temporary entry.
+
+```bash
+ELYRA_TEST_KEYRING='GNOME Keyring' cargo test --locked -p tauri-app --lib linux_vault_round_trip -- --ignored
+ELYRA_TEST_KEYRING='KDE Wallet' cargo test --locked -p tauri-app --lib linux_vault_round_trip -- --ignored
+```
 
 ## Related pages
 

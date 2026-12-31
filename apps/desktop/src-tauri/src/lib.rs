@@ -15,6 +15,7 @@ pub fn run() {
         .setup(|app| {
             platform::storage::initialize(app.handle())
                 .expect("failed to initialize Elyra local storage");
+            vault::store::initialize(app.handle()).expect("failed to initialize Elyra Vault");
             platform::reporting::initialize(app.handle())
                 .expect("failed to initialize Elyra diagnostics");
             platform::updates::initialize(app.handle());
@@ -98,6 +99,9 @@ pub fn run() {
             mail::senders::delete_sender_rule,
             mail::senders::apply_sender_rules,
             shield::policy::get_security_status,
+            vault::secrets::check_security_vault,
+            vault::store::vault_action,
+            vault::store::vault_status,
             shield::policy::list_audit_events,
             platform::integrations::list_integrations,
             platform::integrations::connect_integration,

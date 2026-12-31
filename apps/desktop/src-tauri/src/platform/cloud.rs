@@ -199,7 +199,7 @@ fn discard_session(app: &AppHandle) -> Result<(), String> {
 }
 
 fn load_session(app: &AppHandle) -> Result<Option<CloudSession>, String> {
-    if let Ok(Some(raw)) = secrets::get_secret(secrets::cloud_session_user()) {
+    if let Some(raw) = secrets::get_secret(secrets::cloud_session_user())? {
         let session: CloudSession =
             serde_json::from_str(&raw).map_err(|error| error.to_string())?;
         if session_expired(&session) {
