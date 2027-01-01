@@ -37,7 +37,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .init();
 
+    api::mailboxes::validate_domain()?;
     let database = Database::connect_from_env().await?;
+    let mut args = std::env::args().skip(1);
+    if let Some(command) = args.next() {
+        match (command.as_str(), args.next(), args.next()) {
+            ("deliver", Some(recipient), None) => {
+                std::process::exit(api::mailboxes::receive(&database, recipient).await);
+            }
+            _ => return Err("Usage: elyra-server [deliver recipient]".into()),
+        }
+    }
     database.migrate().await?;
     let state = Arc::new(AppState {
         database: database.clone(),

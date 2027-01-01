@@ -81,7 +81,13 @@ async fn migrate(pool: &PgPool) {
         .execute(&mut *connection)
         .await
         .expect("acquire migration lock");
-    let applied = sqlx::query(MIGRATION).execute(pool).await;
+    let applied = sqlx::raw_sql(&format!(
+        "{MIGRATION}\n{}\n{}",
+        include_str!("../src/workspaces.sql"),
+        include_str!("../src/mailboxes.sql")
+    ))
+    .execute(pool)
+    .await;
     let unlocked = sqlx::query("SELECT pg_advisory_unlock($1)")
         .bind(MIGRATION_LOCK)
         .execute(&mut *connection)

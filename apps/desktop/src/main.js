@@ -1,4 +1,5 @@
 import { mountSecurityPage } from "./pages/SecurityPage.js";
+import { renderWorkspaces } from "./components/Workspaces.js";
 import { analyzeMessage, getSenderReputation, listSecurityAlerts, reportFalsePositive, reportReputationIssue } from "./services/security.js";
 import { invoke, isDesktopRuntime, listen } from "./services/tauri.js";
 import {
@@ -1889,6 +1890,7 @@ async function setBlockedSenderAction(value) {
 
 function updateAccountUi() {
   const session = state.session;
+  renderWorkspaces(isDesktopRuntime() ? session?.user : null);
   const name = session?.user?.displayName || state.settings.display_name || "Alex Smith";
   const email = session?.user?.email || state.settings.domain_handle || "alex@elyra.com";
   const initials = String(name).split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "AS";
@@ -3059,6 +3061,10 @@ async function saveApiUrl() {
   const input = $("#api-url-input");
   const button = $("#save-api-url");
   if (!input) return;
+  if (state.session && input.value.trim().replace(/\/+$/, "") !== state.apiBase) {
+    showToast("Sign out before changing the Elyra Cloud server.", "error");
+    return;
+  }
   try {
     state.apiBase = await setApiBase(input.value);
     input.value = state.apiBase;

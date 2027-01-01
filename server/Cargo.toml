@@ -6,6 +6,7 @@ license.workspace = true
 description = "Elyra authenticated sync API."
 
 [dependencies]
+mail-parser = "1.0"
 argon2 = "0.5"
 axum = { version = "0.7", features = ["ws"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -22,3 +23,9 @@ tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["serde", "v4"] }
+
+[dev-dependencies]
+elyra-crypto = { path = "../packages/crypto" }
+base64 = "0.22"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+rand = "0.8"

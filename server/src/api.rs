@@ -1,3 +1,6 @@
+pub(crate) mod mailboxes;
+mod workspaces;
+
 use axum::{
     extract::{
         ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
@@ -122,6 +125,8 @@ fn cors_layer() -> CorsLayer {
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
+        .merge(workspaces::routes())
+        .merge(mailboxes::routes(state.clone()))
         .route("/health", get(health))
         .route(
             "/v1/auth/register",
@@ -446,6 +451,9 @@ async fn send_mail(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let sender = authenticated_user(&state, &headers)?;
     validate_mail_input(&input)?;
+    if mailboxes::is_local(&input.to) {
+        return mailboxes::send_personal(&state, sender, input).await;
+    }
     let to = input.to.trim();
     let subject = input.subject.trim();
     let reply_to = state
@@ -839,7 +847,7 @@ mod tests {
         }
     }
 
-    fn auth_header(token: &str) -> HeaderMap {
+    pub(super) fn auth_header(token: &str) -> HeaderMap {
         let mut headers = HeaderMap::new();
         let value = format!("Bearer {token}");
         headers.insert(
@@ -880,7 +888,7 @@ mod tests {
         unlocked.map(|_| ())
     }
 
-    async fn test_state() -> Option<Arc<AppState>> {
+    pub(super) async fn test_state() -> Option<Arc<AppState>> {
         let Some((url, explicit)) = test_database_url() else {
             eprintln!(
                 "skipping database-backed API test: set ELYRA_TEST_DATABASE_URL to enable it"
@@ -919,12 +927,123 @@ mod tests {
         }))
     }
 
-    async fn cleanup_user(state: &AppState, id: Uuid) {
+    pub(super) async fn cleanup_user(state: &AppState, id: Uuid) {
         sqlx::query("DELETE FROM users WHERE id = $1")
             .bind(id)
             .execute(&state.database.0)
             .await
             .expect("delete test user");
+    }
+
+    #[tokio::test]
+    async fn workspace_membership_requires_consent_and_is_scoped() {
+        use super::workspaces::*;
+        let Some(state) = test_state().await else {
+            return;
+        };
+        let mut users = vec![];
+        for label in ["owner", "admin", "member"] {
+            let user = state
+                .users
+                .create(
+                    &format!("{}@example.test", Uuid::new_v4()),
+                    label,
+                    "test-only",
+                )
+                .await
+                .unwrap();
+            users.push((user.id, auth_header(&state.auth.issue(user.id).unwrap().0)));
+        }
+        let [(owner, a), (admin, b), (member, c)] = users.as_slice() else {
+            unreachable!()
+        };
+        let app = || State(state.clone());
+        let org = create(
+            app(),
+            a.clone(),
+            Json(NewOrg {
+                name: "Studio".into(),
+            }),
+        )
+        .await
+        .unwrap()
+        .0
+        .id;
+        let other = create(app(), a.clone(), Json(NewOrg { name: "Lab".into() }))
+            .await
+            .unwrap()
+            .0
+            .id;
+        let spaces = list(app(), b.clone()).await.unwrap().0;
+        assert_eq!(spaces.len(), 1);
+        assert_eq!(spaces[0].id, *admin);
+        let invite_member = || {
+            Json(Invite {
+                user_id: *member,
+                role: Role::Member,
+            })
+        };
+        invite(
+            app(),
+            a.clone(),
+            Path(org),
+            Json(Invite {
+                user_id: *admin,
+                role: Role::Admin,
+            }),
+        )
+        .await
+        .unwrap();
+        assert!(members(app(), b.clone(), Path(org)).await.is_err());
+        assert!(invite(app(), b.clone(), Path(org), invite_member())
+            .await
+            .is_err());
+        assert!(accept(app(), c.clone(), Path(org)).await.is_err());
+        accept(app(), b.clone(), Path(org)).await.unwrap();
+        assert!(invite(app(), b.clone(), Path(other), invite_member())
+            .await
+            .is_err());
+        invite(app(), b.clone(), Path(org), invite_member())
+            .await
+            .unwrap();
+        accept(app(), c.clone(), Path(org)).await.unwrap();
+        assert_eq!(
+            members(app(), c.clone(), Path(org)).await.unwrap().0.len(),
+            3
+        );
+        assert!(remove(app(), b.clone(), Path((org, *owner))).await.is_err());
+        assert!(change_role(
+            app(),
+            c.clone(),
+            Path((org, *member)),
+            Json(Change { role: Role::Admin })
+        )
+        .await
+        .is_err());
+        change_role(
+            app(),
+            a.clone(),
+            Path((org, *admin)),
+            Json(Change { role: Role::Member }),
+        )
+        .await
+        .unwrap();
+        assert!(remove(app(), b.clone(), Path((org, *member)))
+            .await
+            .is_err());
+        remove(app(), a.clone(), Path((org, *member)))
+            .await
+            .unwrap();
+        assert!(members(app(), c.clone(), Path(org)).await.is_err());
+        assert_eq!(list(app(), c.clone()).await.unwrap().0.len(), 1);
+        sqlx::query("DELETE FROM organizations WHERE owner_id=$1")
+            .bind(owner)
+            .execute(&state.database.0)
+            .await
+            .unwrap();
+        for (id, _) in users {
+            cleanup_user(&state, id).await;
+        }
     }
 
     #[test]

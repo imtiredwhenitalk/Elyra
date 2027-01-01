@@ -1,6 +1,7 @@
 import { createCryptoCard } from "../components/CryptoCard.js";
 import { mountVault } from "../components/Vault.js";
 import { invoke } from "../services/tauri.js";
+import { importEncryptionPublicKey } from "../services/crypto.js";
 import {
   connectIntegration,
   deleteCryptoContact,
@@ -212,6 +213,7 @@ function renderKeys(section, keys, contacts) {
             <div>
               <b>${escapeHtml(contact.label)}</b>
               <small>${escapeHtml(contact.email)} · ${escapeHtml(contact.fingerprint)}</small>
+              <small style="overflow-wrap:anywhere">X25519 · ${escapeHtml(contact.encryptionFingerprint || "Missing")}</small>
               <span class="integration-status ${trustTone}">${trustLabel}</span>
             </div>
             <div class="crypto-key-actions">
@@ -234,6 +236,38 @@ async function refreshIntegrations(section) {
 async function refreshKeys(section) {
   const [keys, contacts] = await Promise.all([listCryptoKeys(), listCryptoContacts()]);
   renderKeys(section, keys, contacts);
+  const receive = section.querySelector("[data-receive-key]");
+  const generate = section.querySelector("[data-receive-generate]");
+  const copy = section.querySelector("[data-receive-copy]");
+  generate.disabled = true;
+  copy.hidden = true;
+  if (!window.__TAURI__?.core?.invoke) {
+    receive.textContent = "Open the desktop app to manage E2EE keys.";
+    return;
+  }
+  const available = await invoke("list_crypto_encryption_keys");
+  const active = available.find(key => key.status === "active");
+  generate.disabled = Boolean(active);
+  copy.hidden = !active;
+  receive.textContent = active ? "X25519 · " + active.fingerprint : "No receiving key yet.";
+  copy.onclick = async () => {
+    try {
+      const key = await invoke("export_crypto_encryption_public_key", { id: active.id });
+      if (!await copyText(key)) throw Error();
+      notify("X25519 public key copied", "success");
+    } catch { notify("Could not copy the receiving key", "error"); }
+  };
+  generate.onclick = async () => {
+    generate.disabled = true;
+    try {
+      await invoke("generate_crypto_encryption_key", { label: "Hosted mail" });
+      await refreshKeys(section);
+      notify("Receiving key generated", "success");
+    } catch {
+      generate.disabled = false;
+      notify("Could not prepare receiving key. Check your keyring.", "error");
+    }
+  };
 }
 
 async function loadSecurityStatus(section) {
@@ -363,7 +397,7 @@ function bindIntegrationActions(section) {
       generate.disabled = true;
       try {
         await generateCryptoKey("Primary identity");
-        notify("Identity key generated in the OS keychain", "success");
+        notify(window.__TAURI__?.core?.invoke ? "Identity key generated in the OS keychain" : "Browser demo key created locally", "success");
         await refreshKeys(section);
       } catch (error) {
         notify(error.message || "Could not generate the key", "error");
@@ -384,14 +418,18 @@ function bindIntegrationActions(section) {
       }
       importButton.disabled = true;
       try {
-        await importPublicKey(email, label, publicKey);
+        const receiving = section.querySelector("[data-contact-receive]");
+        const contact = await importPublicKey(email, label, publicKey);
+        if (receiving.value.trim()) await importEncryptionPublicKey(contact.id, receiving.value.trim());
+        receiving.value = "";
         section.querySelector("[data-contact-email]").value = "";
         section.querySelector("[data-contact-label]").value = "";
         section.querySelector("[data-contact-key]").value = "";
-        notify("Contact public key imported", "success");
+        notify("Contact imported. Compare fingerprints before verifying.", "success");
         await refreshKeys(section);
       } catch (error) {
-        notify(error.message || "Could not import the public key", "error");
+        await refreshKeys(section).catch(() => {});
+        notify(error.message || String(error), "error");
       } finally {
         importButton.disabled = false;
       }
@@ -403,6 +441,7 @@ function bindIntegrationActions(section) {
     const revokeContact = event.target.closest("[data-contact-revoke]");
     if (verifyContact) {
       try {
+        if (!window.confirm("Have you compared the displayed fingerprints with this contact over another trusted channel?")) return;
         await verifyCryptoContact(Number(verifyContact.dataset.contactVerify));
         notify("Contact fingerprint verified", "success");
         await refreshKeys(section);
@@ -489,18 +528,24 @@ export function mountSecurityPage(container) {
     <section class="security-card">
       <div class="security-card-heading">
         <span class="security-icon">${icon("key")}</span>
-        <div><h3>Identity keys</h3><p>Ed25519 key pairs for signing and future end-to-end encryption. Private keys stay in OS secure storage.</p></div>
+        <div><h3>Hosted mail · End-to-end encryption</h3><p>Generate an Ed25519 signing key and an X25519 receiving key. Exchange both public keys with your contact. Compare both fingerprints independently.</p></div>
       </div>
       <div class="crypto-key-list" data-crypto-keys></div>
       <div class="panel-actions-row wrap">
         <button class="ghost-button" type="button" data-key-generate>${icon("plus")} Generate identity key</button>
+      </div>
+      <code data-receive-key style="overflow-wrap:anywhere">Loading receiving key…</code>
+      <div class="panel-actions-row wrap">
+        <button type="button" class="ghost-button" data-receive-generate disabled>Generate receiving key</button>
+        <button type="button" class="ghost-button" data-receive-copy hidden>Copy X25519 public key</button>
       </div>
       <div class="crypto-contact-form">
         <div class="field-grid">
           <label>Contact email<input type="email" data-contact-email placeholder="person@example.com" autocomplete="off" /></label>
           <label>Label<input type="text" data-contact-label placeholder="Work contact" autocomplete="off" /></label>
         </div>
-        <label>Public key<textarea data-contact-key rows="3" placeholder="Paste an Elyra public key" spellcheck="false"></textarea></label>
+        <label>Ed25519 signing public key<textarea data-contact-key rows="3" placeholder="Paste an Elyra identity public key" spellcheck="false"></textarea></label>
+        <label>X25519 receiving public key · required for sending E2EE<textarea data-contact-receive rows="3" placeholder="Paste an Elyra X25519 public key" spellcheck="false"></textarea></label>
         <button class="ghost-button" type="button" data-key-import>${icon("user-plus")} Import public key</button>
       </div>
       <ul class="crypto-contact-list" data-crypto-contacts><li>No contact public keys imported yet.</li></ul>
@@ -535,7 +580,6 @@ export function mountSecurityPage(container) {
       vaultButton.disabled = false;
     }
   });
-  section.append(createCryptoCard());
 
   section.querySelector("[data-external-scan]").addEventListener("change", async (event) => {
     const enabled = event.target.checked;
@@ -549,6 +593,7 @@ export function mountSecurityPage(container) {
     }
   });
   section.querySelector("[data-security-refresh]").addEventListener("click", () => loadSecurityStatus(section));
+  section.querySelector(".security-status-panel").after(createCryptoCard(notify));
   bindIntegrationActions(section);
 
   invoke("get_local_settings")

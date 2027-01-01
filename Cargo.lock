@@ -1418,10 +1418,15 @@ version = "0.8.12"
 dependencies = [
  "argon2",
  "axum",
+ "base64 0.22.1",
  "chrono",
  "dotenvy",
+ "ed25519-dalek",
+ "elyra-crypto",
  "jsonwebtoken",
  "lettre",
+ "mail-parser",
+ "rand 0.8.8",
  "regex",
  "serde",
  "serde_json",
@@ -5541,6 +5546,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tungstenite 0.30.0",
  "url",
+ "uuid",
  "zeroize",
 ]
 

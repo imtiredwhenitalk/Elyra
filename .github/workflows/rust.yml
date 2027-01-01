@@ -27,8 +27,20 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Test elyra-crypto security suite
         run: cargo test --locked -p elyra-crypto --verbose
-      - name: Test server and launcher
-        run: cargo test --locked -p elyra-server -p elyra-launcher --verbose
+      - name: Validate local topology and domain settings
+        run: |
+          bash infrastructure/deployment/test_domain.sh
+          python3 infrastructure/deployment/local_stack.py
+      - name: Test server and launcher with isolated PostgreSQL
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          db="$(mktemp -d)"
+          initdb -D "$db/data" --auth-local=peer --auth-host=scram-sha-256
+          pg_ctl -D "$db/data" -l "$db/server.log" -o "-k $db -c listen_addresses=''" -w start
+          trap 'pg_ctl -D "$db/data" -w stop' EXIT
+          export ELYRA_TEST_DATABASE_URL="postgresql://$(id -un)@localhost/postgres?host=$db"
+          cargo test --locked -p elyra-server -p elyra-launcher -- --test-threads=1
 
   desktop:
     name: Desktop shell (Windows)
@@ -58,6 +70,7 @@ jobs:
         working-directory: apps/desktop
         run: |
           node --check src/main.js
+          node --check src/components/Workspaces.js
           node --check src/services/tauri.js
           node --check src/services/account.js
           node --check ../../web/app.js

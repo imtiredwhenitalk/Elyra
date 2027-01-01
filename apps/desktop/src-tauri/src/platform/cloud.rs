@@ -15,6 +15,8 @@ use tungstenite::{client::IntoClientRequest, connect, http::HeaderValue, Message
 
 use crate::{platform::reporting, platform::storage, vault::secrets};
 
+pub mod workspaces;
+
 const SESSION_KEY: &str = "cloud_session";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,13 +32,15 @@ pub struct CloudUser {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CloudSession {
+    #[serde(default)]
+    api_origin: String,
     pub access_token: String,
     pub expires_at: String,
     pub user: CloudUser,
 }
 
 /// The only session shape exposed to the webview. The access token stays in
-/// the Rust-owned SQLite settings table.
+/// the Rust-managed keyring or Vault.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CloudSessionView {
@@ -148,6 +152,7 @@ pub fn cloud_set_api_url(app: AppHandle, url: String) -> Result<String, String> 
 
 fn client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .build()
         .map_err(|error| error.to_string())
@@ -202,6 +207,9 @@ fn load_session(app: &AppHandle) -> Result<Option<CloudSession>, String> {
     if let Some(raw) = secrets::get_secret(secrets::cloud_session_user())? {
         let session: CloudSession =
             serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+        if session.api_origin != api_base(app)? {
+            return Ok(None);
+        }
         if session_expired(&session) {
             discard_session(app)?;
             return Ok(None);
@@ -222,6 +230,9 @@ fn load_session(app: &AppHandle) -> Result<Option<CloudSession>, String> {
         Some(raw) => {
             let session: CloudSession =
                 serde_json::from_str(&raw).map_err(|error| error.to_string())?;
+            if session.api_origin != api_base(app)? {
+                return Ok(None);
+            }
             if session_expired(&session) {
                 discard_session(app)?;
                 return Ok(None);
@@ -242,10 +253,14 @@ fn require_session(app: &AppHandle) -> Result<CloudSession, String> {
     load_session(app)?.ok_or_else(|| "Sign in to Elyra Cloud first".to_string())
 }
 
-fn session_from_response(value: serde_json::Value) -> Result<CloudSession, String> {
+fn session_from_response(
+    api_origin: String,
+    value: serde_json::Value,
+) -> Result<CloudSession, String> {
     let response: SessionResponse =
         serde_json::from_value(value).map_err(|error| error.to_string())?;
     Ok(CloudSession {
+        api_origin,
         access_token: response.access_token,
         expires_at: response.expires_at,
         user: response.user,
@@ -259,7 +274,8 @@ pub fn cloud_register(
     password: String,
     display_name: String,
 ) -> Result<CloudSessionView, String> {
-    let url = format!("{}/v1/auth/register", api_base(&app)?);
+    let base = api_base(&app)?;
+    let url = format!("{base}/v1/auth/register");
     let response = client()?
         .post(url)
         .json(&Credentials {
@@ -269,7 +285,7 @@ pub fn cloud_register(
         })
         .send()
         .map_err(|error| error.to_string())?;
-    let session = session_from_response(parse_response(response)?)?;
+    let session = session_from_response(base, parse_response(response)?)?;
     save_session(&app, &session)?;
     Ok(CloudSessionView::from(&session))
 }
@@ -280,7 +296,8 @@ pub fn cloud_login(
     email: String,
     password: String,
 ) -> Result<CloudSessionView, String> {
-    let url = format!("{}/v1/auth/login", api_base(&app)?);
+    let base = api_base(&app)?;
+    let url = format!("{base}/v1/auth/login");
     let response = client()?
         .post(url)
         .json(&Credentials {
@@ -290,7 +307,7 @@ pub fn cloud_login(
         })
         .send()
         .map_err(|error| error.to_string())?;
-    let session = session_from_response(parse_response(response)?)?;
+    let session = session_from_response(base, parse_response(response)?)?;
     save_session(&app, &session)?;
     Ok(CloudSessionView::from(&session))
 }
@@ -313,7 +330,7 @@ pub fn cloud_logout(app: AppHandle) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn cloud_list_notifications(app: AppHandle) -> Result<serde_json::Value, String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/notifications", api_base(&app)?);
+    let url = format!("{}/v1/notifications", session.api_origin);
     let response = client()?
         .get(url)
         .bearer_auth(&session.access_token)
@@ -330,7 +347,7 @@ pub fn cloud_send_notification(
     body: String,
 ) -> Result<serde_json::Value, String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/notifications", api_base(&app)?);
+    let url = format!("{}/v1/notifications", session.api_origin);
     let response = client()?
         .post(url)
         .bearer_auth(&session.access_token)
@@ -347,7 +364,7 @@ pub fn cloud_send_notification(
 #[tauri::command(async)]
 pub fn cloud_mark_notification_read(app: AppHandle, id: String) -> Result<(), String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/notifications/{}/read", api_base(&app)?, id);
+    let url = format!("{}/v1/notifications/{}/read", session.api_origin, id);
     let response = client()?
         .patch(url)
         .bearer_auth(&session.access_token)
@@ -359,7 +376,7 @@ pub fn cloud_mark_notification_read(app: AppHandle, id: String) -> Result<(), St
 #[tauri::command(async)]
 pub fn cloud_sync_cursor(app: AppHandle) -> Result<serde_json::Value, String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/sync/cursor", api_base(&app)?);
+    let url = format!("{}/v1/sync/cursor", session.api_origin);
     let response = client()?
         .get(url)
         .bearer_auth(&session.access_token)
@@ -371,7 +388,7 @@ pub fn cloud_sync_cursor(app: AppHandle) -> Result<serde_json::Value, String> {
 #[tauri::command(async)]
 pub fn cloud_update_cursor(app: AppHandle, cursor: Option<String>) -> Result<(), String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/sync/cursor", api_base(&app)?);
+    let url = format!("{}/v1/sync/cursor", session.api_origin);
     let response = client()?
         .put(url)
         .bearer_auth(&session.access_token)
@@ -421,7 +438,7 @@ pub fn cloud_upload_diagnostic_report(app: AppHandle) -> Result<serde_json::Valu
     }
     let session = require_session(&app)?;
     let body = crash_report_submission(&app)?;
-    let url = format!("{}/v1/reports", api_base(&app)?);
+    let url = format!("{}/v1/reports", session.api_origin);
     let response = client()?
         .post(url)
         .bearer_auth(&session.access_token)
@@ -434,7 +451,7 @@ pub fn cloud_upload_diagnostic_report(app: AppHandle) -> Result<serde_json::Valu
 #[tauri::command(async)]
 pub fn cloud_list_reports(app: AppHandle) -> Result<serde_json::Value, String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/reports", api_base(&app)?);
+    let url = format!("{}/v1/reports", session.api_origin);
     let response = client()?
         .get(url)
         .bearer_auth(&session.access_token)
@@ -446,7 +463,7 @@ pub fn cloud_list_reports(app: AppHandle) -> Result<serde_json::Value, String> {
 #[tauri::command(async)]
 pub fn cloud_delete_report(app: AppHandle, id: String) -> Result<(), String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/reports/{}", api_base(&app)?, id);
+    let url = format!("{}/v1/reports/{}", session.api_origin, id);
     let response = client()?
         .delete(url)
         .bearer_auth(&session.access_token)
@@ -471,7 +488,7 @@ pub(crate) fn relay_send(
     body: &str,
 ) -> Result<String, String> {
     let session = require_session(app)?;
-    let url = format!("{}/v1/mail/send", api_base(app)?);
+    let url = format!("{}/v1/mail/send", session.api_origin);
     let response = client()?
         .post(url)
         .bearer_auth(&session.access_token)
@@ -485,7 +502,7 @@ pub(crate) fn relay_send(
 #[tauri::command(async)]
 pub fn cloud_mail_status(app: AppHandle) -> Result<serde_json::Value, String> {
     let session = require_session(&app)?;
-    let url = format!("{}/v1/mail/status", api_base(&app)?);
+    let url = format!("{}/v1/mail/status", session.api_origin);
     let response = client()?
         .get(url)
         .bearer_auth(&session.access_token)
@@ -626,19 +643,8 @@ fn run_event_stream(app: AppHandle, generation: u64) {
                 continue;
             }
         };
-        let base = match api_base(&app) {
-            Ok(base) => base,
-            Err(error) => {
-                emit_stream_status(&app, "stream.disconnected", Some(&error));
-                if sleep_unless_stale(generation, backoff) {
-                    return;
-                }
-                backoff = (backoff * 2).min(EVENTS_BACKOFF_MAX);
-                continue;
-            }
-        };
         let connected_at = std::time::Instant::now();
-        match stream_once(&app, generation, &session, &base) {
+        match stream_once(&app, generation, &session, &session.api_origin) {
             Ok(()) => {}
             Err(error) => emit_stream_status(&app, "stream.disconnected", Some(&error)),
         }
@@ -684,6 +690,7 @@ mod tests {
 
     fn session(expires_at: &str) -> CloudSession {
         CloudSession {
+            api_origin: String::new(),
             access_token: "test-token".to_string(),
             expires_at: expires_at.to_string(),
             user: CloudUser {

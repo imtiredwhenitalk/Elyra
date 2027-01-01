@@ -163,6 +163,7 @@ pub fn run() {
             platform::cloud::cloud_register,
             platform::cloud::cloud_login,
             platform::cloud::cloud_session,
+            platform::cloud::workspaces::cloud_workspace,
             platform::cloud::cloud_logout,
             platform::cloud::cloud_list_notifications,
             platform::cloud::cloud_send_notification,

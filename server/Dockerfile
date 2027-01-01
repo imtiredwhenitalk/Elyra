@@ -1,11 +1,11 @@
-FROM rust:1.85-bookworm AS builder
+FROM rust:1.100-bookworm AS builder
 WORKDIR /workspace
 
 # The repository is a Cargo workspace, so every member manifest must be present
 # for dependency resolution even though only the server is compiled here.
 # .dockerignore keeps node_modules, build output, and local databases out.
 COPY . .
-RUN cargo build --release -p elyra-server
+RUN cargo build --locked --release -p elyra-server
 
 FROM debian:bookworm-slim
 RUN apt-get update \

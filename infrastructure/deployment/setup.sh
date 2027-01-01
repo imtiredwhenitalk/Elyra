@@ -5,6 +5,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEPLOY_DIR="$ROOT_DIR/infrastructure/deployment"
+source "$DEPLOY_DIR/domain.sh"
 ENV_FILE="${ELYRA_ENV_FILE:-$DEPLOY_DIR/.env.prod}"
 EXAMPLE_FILE="$DEPLOY_DIR/.env.prod.example"
 COMPOSE_FILE="$DEPLOY_DIR/docker-compose.prod.yml"
@@ -195,7 +196,7 @@ if [[ "$TLS" == "1" && -z "$DOMAIN" ]]; then
   SET_DOMAIN=1
   [[ -n "$DOMAIN" ]] || { echo "--tls requires a domain (use --domain)" >&2; exit 64; }
 fi
-if [[ -n "$DOMAIN" ]] && [[ ! "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ ]]; then
+if [[ -n "$DOMAIN" ]] && ! valid_domain "$DOMAIN"; then
   echo "Invalid domain name: $DOMAIN" >&2
   exit 64
 fi
@@ -204,11 +205,14 @@ if [[ -z "$WEB_PORT" ]]; then
   WEB_PORT="$(read_env WEB_PORT)"
   WEB_PORT="${WEB_PORT:-8080}"
 fi
-if [[ ! "$WEB_PORT" =~ ^[0-9]+$ ]]; then
+if [[ ! "$WEB_PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( WEB_PORT > 65535 )); then
   echo "Invalid web port: $WEB_PORT" >&2
   exit 64
 fi
 
+PREVIOUS_ORIGIN="https://$(read_env ELYRA_DOMAIN)"
+ORIGIN=""
+if [[ "$TLS" == "1" ]]; then ORIGIN="https://$DOMAIN"; fi
 ENV_STATE="kept"
 if [[ ! -f "$ENV_FILE" ]]; then
   [[ -f "$EXAMPLE_FILE" ]] || { echo "Missing template: $EXAMPLE_FILE" >&2; exit 66; }
@@ -224,7 +228,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
     case "$line" in
       POSTGRES_PASSWORD=*) printf 'POSTGRES_PASSWORD=%s\n' "$PG_PASS" ;;
       ELYRA_JWT_SECRET=*)  printf 'ELYRA_JWT_SECRET=%s\n' "$JWT_SECRET" ;;
-      ELYRA_CORS_ORIGINS=*) printf 'ELYRA_CORS_ORIGINS=https://%s\n' "$DOMAIN" ;;
+      ELYRA_CORS_ORIGINS=*) printf 'ELYRA_CORS_ORIGINS=%s\n' "$ORIGIN" ;;
       WEB_BIND=*)          printf 'WEB_BIND=%s\n' "$WEB_BIND" ;;
       WEB_PORT=*)          printf 'WEB_PORT=%s\n' "$WEB_PORT" ;;
       ELYRA_ENABLE_TLS=*)  printf 'ELYRA_ENABLE_TLS=%s\n' "$TLS" ;;
@@ -248,6 +252,9 @@ else
   fi
   if [[ "$SET_DOMAIN" == "1" ]]; then
     update_env_value ELYRA_DOMAIN "$DOMAIN"
+  fi
+  if [[ "$SET_DOMAIN" == "1" || "$SET_TLS" == "1" ]]; then
+    update_env_value ELYRA_CORS_ORIGINS "$(managed_origins "$PREVIOUS_ORIGIN" "$ORIGIN" "$(read_env ELYRA_CORS_ORIGINS)")"
   fi
   if [[ "$SET_PORT" == "1" ]]; then
     update_env_value WEB_PORT "$WEB_PORT"
