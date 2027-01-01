@@ -6,52 +6,46 @@ on:
       - "v*"
   workflow_dispatch:
 
-permissions:
-  actions: read
-  contents: write
+permissions: {}
 
 concurrency:
   group: release-windows
   cancel-in-progress: false
 
+env:
+  SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ENABLED || 'false' }}
+
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
     env:
-      SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ENABLED || 'false' }}
-      SIGNPATH_PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      binaries: ${{ steps.binaries.outputs.artifact-id }}
+      signpath: ${{ steps.mode.outputs.signpath }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Check release settings
-        id: settings
+      - name: Validate release mode
+        id: mode
         shell: pwsh
-        env:
-          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
-          HAS_UPDATER: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
-          "updater=$env:HAS_UPDATER" >> $env:GITHUB_OUTPUT
           if ($env:SIGNPATH_ENABLED -cnotin 'true','false') { throw 'SIGNPATH_ENABLED must be true or false' }
-          if ($env:SIGNPATH_ENABLED -eq 'true') {
-            if ($env:GITHUB_REF -notmatch '^refs/tags/v\d+\.\d+\.\d+$' -and $env:GITHUB_REF -ne 'refs/heads/main') {
-              throw 'SignPath is restricted to main rehearsals and release tags'
-            }
-            foreach ($key in 'ORGANIZATION','PROJECT','POLICY','SIGNPATH_PUBLISHER') {
-              if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing $key" }
-            }
-            if ($env:HAS_TOKEN -ne 'true') { throw 'Missing SignPath token' }
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -and $env:GITHUB_REF -cne 'refs/heads/main') {
+            throw 'Windows release jobs require main or a version tag'
           }
+          "signpath=$env:SIGNPATH_ENABLED" >> $env:GITHUB_OUTPUT
 
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
 
@@ -70,9 +64,10 @@ jobs:
         shell: pwsh
         run: |
           $config = Get-Content "apps/desktop/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
-          if ($env:SIGNPATH_ENABLED -eq 'true' -and $env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($config.version)") {
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($config.version)") {
             throw 'Release tag must match the application version'
           }
+          if ($config.version -notmatch '^\d+\.\d+\.\d+(-[a-z0-9.-]+)?(\+[a-z0-9.-]+)?$') { throw 'Invalid version' }
           "version=$($config.version)" >> $env:GITHUB_OUTPUT
 
       - name: Install frontend dependencies
@@ -85,11 +80,7 @@ jobs:
           ELYRA_DEFAULT_API_URL: ${{ vars.ELYRA_DEFAULT_API_URL }}
         shell: pwsh
         run: |
-          if ($env:SIGNPATH_ENABLED -eq 'true') {
-            npm.cmd run build -- --no-bundle
-          } else {
-            npm.cmd run build
-          }
+          npm.cmd run build -- --no-bundle
 
       - name: Build launcher
         run: cargo build --locked --release -p elyra-launcher
@@ -97,17 +88,11 @@ jobs:
       - name: Stage application and launcher
         shell: pwsh
         run: |
-          New-Item -ItemType Directory dist | Out-Null
-          if ($env:SIGNPATH_ENABLED -eq 'true') {
-            New-Item -ItemType Directory unsigned-binaries | Out-Null
-            Copy-Item target/release/tauri-app.exe unsigned-binaries/tauri-app.exe
-            Copy-Item target/release/elyra-launcher.exe unsigned-binaries/Elyra-Launcher-x64.exe
-          } else {
-            Copy-Item target/release/elyra-launcher.exe dist/Elyra-Launcher-x64.exe
-          }
+          New-Item -ItemType Directory unsigned-binaries | Out-Null
+          Copy-Item target/release/tauri-app.exe unsigned-binaries/tauri-app.exe
+          Copy-Item target/release/elyra-launcher.exe unsigned-binaries/Elyra-Launcher-x64.exe
 
       - name: Upload unsigned binaries
-        if: env.SIGNPATH_ENABLED == 'true'
         id: binaries
         uses: actions/upload-artifact@v7
         with:
@@ -115,6 +100,74 @@ jobs:
           path: unsigned-binaries/
           if-no-files-found: error
           retention-days: 2
+
+  sign:
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      actions: read
+      contents: read
+    env:
+      SIGNPATH_ENABLED: ${{ needs.build.outputs.signpath }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      SIGNPATH_PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+    outputs:
+      artifact: ${{ steps.final.outputs.artifact-id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check release settings
+        id: settings
+        shell: pwsh
+        env:
+          INPUT_ARTIFACT: ${{ needs.build.outputs.binaries }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          HAS_UPDATER: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          "updater=$env:HAS_UPDATER" >> $env:GITHUB_OUTPUT
+          if ($env:INPUT_ARTIFACT -notmatch '^[0-9]+$') { throw 'Missing build artifact ID' }
+          if ($env:SIGNPATH_ENABLED -cnotin 'true','false') { throw 'Missing signing mode' }
+          if ($env:SIGNPATH_ENABLED -eq 'true') {
+            foreach ($key in 'ORGANIZATION','PROJECT','POLICY','SIGNPATH_PUBLISHER') {
+              if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing $key" }
+            }
+            if ($env:HAS_TOKEN -ne 'true') { throw 'Missing SignPath token' }
+          }
+
+      - name: Prepare packaging tools
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install locked Tauri CLI
+        working-directory: apps/desktop
+        run: npm ci --ignore-scripts
+
+      - name: Prepare output directories
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force target/release, dist | Out-Null
+
+      - name: Download binaries when Authenticode is disabled
+        if: env.SIGNPATH_ENABLED == 'false'
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.binaries }}
+          merge-multiple: true
+          path: unsigned-binaries
+
+      - name: Stage binaries without Authenticode
+        if: env.SIGNPATH_ENABLED == 'false'
+        shell: pwsh
+        run: |
+          Copy-Item unsigned-binaries/tauri-app.exe target/release/tauri-app.exe
+          Copy-Item unsigned-binaries/Elyra-Launcher-x64.exe dist/
 
       - name: SignPath binaries
         if: env.SIGNPATH_ENABLED == 'true'
@@ -125,7 +178,7 @@ jobs:
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
           artifact-configuration-slug: elyra-binaries
-          github-artifact-id: ${{ steps.binaries.outputs.artifact-id }}
+          github-artifact-id: ${{ needs.build.outputs.binaries }}
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: signed-binaries
@@ -138,8 +191,7 @@ jobs:
           Copy-Item signed-binaries/tauri-app.exe target/release/tauri-app.exe -Force
           Copy-Item signed-binaries/Elyra-Launcher-x64.exe dist/
 
-      - name: Package signed desktop without rebuilding
-        if: env.SIGNPATH_ENABLED == 'true'
+      - name: Package desktop without rebuilding
         working-directory: apps/desktop
         run: npm run tauri -- bundle --bundles msi,nsis
 
@@ -204,7 +256,7 @@ jobs:
       - name: Sign updater artifacts and write latest.json
         if: steps.settings.outputs.updater == 'true'
         env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         working-directory: apps/desktop
@@ -293,7 +345,7 @@ jobs:
           if ($updatesSource -notmatch 'UPDATE_PUBLIC_KEY:\s*&str\s*=\s*"([^"]+)"' -or [string]::IsNullOrWhiteSpace($Matches[1])) {
             throw "apps/desktop/src-tauri/src/platform/updates.rs has no UPDATE_PUBLIC_KEY; the updater cannot verify signed releases."
           }
-          Write-Host "Validated latest.json ($($platforms.Count) platform entries) against the embedded updater public key."
+          Write-Host "Checked manifest structure and presence of the updater public key."
 
       - name: Warn when Tauri updater signing is disabled
         if: steps.settings.outputs.updater != 'true'
@@ -301,21 +353,41 @@ jobs:
         run: |
           Write-Warning "TAURI_SIGNING_PRIVATE_KEY is not configured; publishing without latest.json. In-app updates will work after the first signed release is published."
 
-      - name: Save signed rehearsal for inspection
-        if: env.SIGNPATH_ENABLED == 'true' && github.event_name == 'workflow_dispatch'
+      - name: Save final assets for release or rehearsal
+        id: final
         uses: actions/upload-artifact@v7
         with:
-          name: verified-windows-${{ github.run_attempt }}
+          name: release-windows-${{ github.run_attempt }}
           path: dist/
           if-no-files-found: error
           retention-days: 2
 
+  publish:
+    needs: [build, sign]
+    if: needs.build.outputs.signpath == 'false' || (needs.build.outputs.signpath == 'true' && github.event_name == 'push')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Require final artifact ID
+        env:
+          FINAL_ARTIFACT: ${{ needs.sign.outputs.artifact }}
+        shell: pwsh
+        run: |
+          if ($env:FINAL_ARTIFACT -notmatch '^[0-9]+$') { throw 'Missing final artifact ID' }
+
+      - name: Download final assets
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+
       - name: Publish GitHub Release
-        if: env.SIGNPATH_ENABLED != 'true' || github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref_name, 'v') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
-          name: Elyra ${{ steps.version.outputs.version }}
+          tag_name: ${{ startsWith(github.ref_name, 'v') && github.ref_name || format('v{0}', needs.build.outputs.version) }}
+          name: Elyra ${{ needs.build.outputs.version }}
           generate_release_notes: true
           body: "[Code signing policy](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/CODE_SIGNING.md)"
           files: |

@@ -2,16 +2,16 @@
 
 # Security and privacy
 
-Elyra is designed around a local-first trust boundary: mail stays on the user's
-device, privileged operations run in Rust, and the optional cloud service holds
-only account metadata, sync cursors, notifications, and relay configuration.
+This page follows the current source tree. Installed releases can differ. The
+desktop client caches provider mail locally. Hosted Mail stores messages on the
+configured server. See [Hosted Mail](../../infrastructure/WORKSPACES.md) for the setup.
 
-This page describes the security model as implemented in 0.5.0, including what
-is **not** protected yet. It is a technical document, not a certification.
+**Independent audit pending.** Automated tests and code review check specific
+behaviors. No independent audit of Vault, E2EE or the server is claimed.
 
 ## Security goals
 
-1. Keep mailbox content and IMAP/SMTP passwords on the user's machine.
+1. Keep provider credentials and the local mail cache on the user's device.
 2. Keep secrets out of SQLite, `localStorage`, URLs, logs, and the webview.
 3. Require authenticated encryption for local cryptographic operations.
 4. Require TLS or STARTTLS for mail protocols.
@@ -27,8 +27,9 @@ is **not** protected yet. It is a technical document, not a certification.
 | IMAP/SMTP passwords | OS keychain | Critical |
 | Elyra Cloud access token | OS keychain | Critical |
 | Elyra Cloud password | Server Argon2id hash | Critical |
-| Desktop encryption keys (Security Lab) | Memory only | High |
-| Ed25519 identity private keys | OS keychain | Critical |
+| Local encryption check key | Memory only | High |
+| Ed25519 signing and X25519 receiving private keys | OS keychain or Elyra Security Vault | Critical |
+| Hosted Mail | PostgreSQL, including plaintext for ordinary mail | High |
 | Integration API keys (VirusTotal, Google Safe Browsing) | OS keychain | High |
 | Account metadata (hosts, addresses) | Local SQLite and server `users` | Medium |
 | Notifications | Server PostgreSQL | Medium |
@@ -44,10 +45,8 @@ registered in `apps/desktop/src-tauri/src/lib.rs`. It cannot open SQLite, read
 files, access the keychain, or perform raw network requests. Rust validates
 arguments and returns errors.
 
-`tauri.conf.json` currently sets `csp: null` and `withGlobalTauri: true`. This is
-a deliberate 0.5.0 trade-off for the static frontend and Tauri API access. A
-strict Content Security Policy and reduced global surface are recommended before
-treating the webview as a hardened boundary.
+The desktop enables both `withGlobalTauri` and a Content Security Policy.
+Rust commands must check permissions independently of the webview policy.
 
 ### Desktop ↔ OS keychain
 
@@ -97,10 +96,10 @@ add a second application-level encryption layer to keychain values.
 
 - HTTPS in production.
 - Bearer JWT access tokens.
-- The server never receives IMAP passwords, encryption keys, or mailbox
-  contents.
-- Relayed messages transit the server's SMTP provider; the Elyra server does not
-  persist the body.
+- Provider passwords and private E2EE keys stay on the client.
+- PostgreSQL stores Hosted Mail. Ordinary messages are readable by the operator.
+  For E2EE, it stores an encrypted envelope and visible delivery metadata.
+- External relay messages pass through the SMTP provider.
 
 ### Public internet ↔ server
 
@@ -154,14 +153,14 @@ Elyra does not open or execute attachments in the webview.
 
 ### Content Security Policy
 
-The desktop webview ships a restrictive Content Security Policy in
-`apps/desktop/src-tauri/tauri.conf.json` (`app.security.csp`). The same policy is
-mirrored by a `<meta http-equiv="Content-Security-Policy">` tag in
-`apps/desktop/src/index.html`, so the browser preview exercises the same rules as
-the desktop build. Scripts must load from the app origin (`script-src 'self'`);
-there are no inline scripts or inline event handlers. `object-src` and
-`base-uri` are locked down, framing is disabled, and only the app origin, the
-Tauri IPC bridge, and user-configured HTTP/HTTPS mail servers are reachable.
+The desktop policy lives in `apps/desktop/src-tauri/tauri.conf.json` under
+`app.security.csp`. The preview meta tag in `apps/desktop/src/index.html`
+shares `script-src 'self'`, `object-src 'none'`, `base-uri 'self'` and
+`form-action 'none'`. Only the Tauri configuration specifies
+`frame-ancestors 'none'`. The preview meta tag does not enforce that directive.
+
+Both policies permit inline styles and HTTP/HTTPS destinations in `connect-src`,
+including origins outside the configured mail providers.
 
 When a resource is blocked, the frontend listens for
 `securitypolicyviolation` and records a `csp.violation` event in **Settings →
@@ -170,7 +169,7 @@ sync when adding a dependency, font, or network origin.
 
 ## Cryptographic controls
 
-The desktop crypto boundary is `apps/desktop/src-tauri/src/crypto.rs`, backed by
+The desktop crypto boundary is `apps/desktop/src-tauri/src/vault/crypto.rs`, backed by
 the reusable `elyra-crypto` package.
 
 | Control | Implementation |
@@ -184,15 +183,15 @@ the reusable `elyra-crypto` package.
 | Key lifetime | Zeroized on drop in `elyra-crypto` |
 | Failure behavior | Invalid key, malformed payload, wrong key, or tampered ciphertext returns an error |
 
-The Security Lab uses a known test message and keeps generated keys in memory.
-It demonstrates the primitive; it is not a production key-management service.
+Shield's Local encryption check uses a sample message and a temporary key.
+Passing this check says nothing about the delivery mode of a particular email.
 
 ### Identity keys (Ed25519)
 
-`apps/desktop/src-tauri/src/keys.rs` manages local identity keys.
+`apps/desktop/src-tauri/src/vault/keys.rs` manages local identity keys.
 
 - Generation uses `ed25519-dalek` with OS randomness.
-- The 32-byte private key is written only to the OS keychain as
+- The configured secret store holds the 32-byte signing key under
   `crypto-key-<id>`. SQLite stores the label, public key, SHA-256 fingerprint,
   status, and timestamps.
 - The webview can export only the armored public key and can import contact
@@ -203,12 +202,15 @@ It demonstrates the primitive; it is not a production key-management service.
   is local and cannot be undone.
 - Contact public keys are stored in SQLite with their fingerprints. Import
   validates the base64 payload and the Ed25519 point.
-- Identity keys are the foundation for signing and future end-to-end
-  encryption. Message encryption and key exchange are not implemented yet.
+- Personal Hosted Mail uses Ed25519 signatures and X25519 recipient keys.
+  Exchange public keys manually and compare fingerprints independently.
+  The desktop encrypts the subject and body before submission. A missing
+  verified key stops encrypted delivery without automatic plaintext retry.
+  Addresses, timestamps and message sizes remain visible to the server.
 
 ### Elyra Shield and threat intelligence
 
-`apps/desktop/src-tauri/src/shield.rs` performs local analysis in Rust:
+`apps/desktop/src-tauri/src/shield/analyzer.rs` performs local analysis in Rust:
 
 - Sender display-name and address checks against official brand domains,
   including punycode and lookalike normalization.
@@ -219,7 +221,7 @@ It demonstrates the primitive; it is not a production key-management service.
 - Local analysis runs at IMAP import and when a message is first opened.
 - False-positive reports are stored locally and shown in the UI.
 
-`apps/desktop/src-tauri/src/threats.rs` performs optional external checks:
+`apps/desktop/src-tauri/src/shield/threats.rs` performs optional external checks:
 
 - Links are extracted from plain text and HTML anchors.
 - VirusTotal uses `GET /api/v3/urls/{base64url}` with the user's `x-apikey`.
@@ -236,7 +238,7 @@ It demonstrates the primitive; it is not a production key-management service.
   themselves can still reveal sensitive information, so leave external scanning
   off if that is a concern.
 
-`apps/desktop/src-tauri/src/reputation.rs` classifies sender domains:
+`apps/desktop/src-tauri/src/shield/reputation.rs` classifies sender domains:
 
 - SPF, DKIM, and DMARC results are parsed from the message header block only;
   body text cannot spoof them.
@@ -246,7 +248,7 @@ It demonstrates the primitive; it is not a production key-management service.
   neutralizes a disputed assessment until new intelligence raises the score.
 - Results are cached per domain in SQLite and can be refreshed on demand.
 
-`apps/desktop/src-tauri/src/attachments.rs` analyzes attachments:
+`apps/desktop/src-tauri/src/shield/attachments.rs` analyzes attachments:
 
 - Type detection reads magic bytes and structural markers, then compares the
   result with the declared MIME type and the file extension.
@@ -270,8 +272,7 @@ It demonstrates the primitive; it is not a production key-management service.
 - The SQLite mailbox database is not encrypted at rest by Elyra.
 - Local message bodies, subjects, and attachments are stored as SQLite data.
 - Backups and exports contain plaintext message content.
-- The server's PostgreSQL data is not encrypted by the application. Use
-  filesystem or volume encryption if required.
+- E2EE covers selected payloads. Protect database files and backups separately.
 
 Full mailbox encryption at rest requires a key-management design and is a
 future milestone.
@@ -329,8 +330,7 @@ Database errors are logged server-side and returned as a generic
 - Requires a valid `ELYRA_SMTP_FROM` at startup.
 - Sends from the relay address with `Reply-To` set to the authenticated user.
 - Does not persist the message body.
-- Any registered user can send. There is no rate limit, quota, or abuse
-  detection.
+- The API limits mail submissions to 20 per authenticated user per 60 seconds per process.
 
 ### Deployment hardening
 
@@ -374,10 +374,10 @@ The production stack follows these defaults:
 | Malware that can read the unlocked Windows Credential Manager | Not protected by Elyra |
 | Account takeover at the mail provider | Depends on provider controls; use strong unique app passwords and 2FA |
 | OAuth token theft | Access and refresh tokens stay in the OS keychain and never reach the webview; malware that can read an unlocked keychain is still out of scope |
-| Server database compromise | Server stores metadata and notifications; mail bodies are not stored, but account metadata is exposed |
-| Relay abuse | No rate limiting or quotas yet |
+| Server database exposure | Hosted plaintext mail and metadata remain readable. E2EE payloads remain encrypted |
+| Relay abuse | Per-process limits do not enforce a global quota |
 | Phishing or malicious message content | Shield adds local heuristics and optional reputation checks, but no filter is complete; social engineering remains possible |
-| Denial of service | No rate limits on registration or API routes |
+| Denial of service | Login and registration share a process-local limit of 10 requests per IP per 60 seconds |
 | Supply-chain compromise | Reduced, not eliminated: the workspace `Cargo.lock` is current, Rust CI uses `--locked`, and weekly Dependabot PRs are enabled; release workflows may still resolve fresh versions |
 | Full forensic tamper resistance | Local audit log is not tamper-evident |
 | Metadata leakage to mail providers | IMAP/SMTP inherently reveals connection metadata to the provider |
@@ -388,22 +388,19 @@ These are documented so operators can make informed decisions:
 
 1. **Open registration.** Anyone who can reach the server can create an account.
    Add an invite code or admin approval before public exposure.
-2. **Unthrottled relay.** Add per-user rate limits, quotas, and monitoring before
-   enabling the relay for untrusted users.
+2. **Relay limits.** Monitor aggregate sending across instances.
 3. **SMTP XOAUTH2 for Google/Microsoft.** OAuth covers IMAP and SMTP XOAUTH2;
    providers/tenants that block it still need the relay or an app password.
 4. **No server refresh tokens.** Server sessions expire; OAuth provider sessions refresh in the desktop app.
 5. **No password reset or email verification.**
-6. **Permissive CORS.** Restrict origins if the API is exposed directly.
-7. **No CSP.** `tauri.conf.json` has `csp: null`; harden before treating the
-   webview as a strict boundary.
+6. **CORS.** Configure trusted origins in `ELYRA_CORS_ORIGINS`. The API ignores `*`.
+7. **CSP scope.** Review inline style use and broad HTTP/HTTPS connections.
 8. **No mailbox encryption at rest.**
 9. **No scheduled sync.** Sync is user-triggered.
 10. **Redis unused.** It is deployed for future sessions/queues/realtime work.
 11. **Shield is heuristic.** Detection is not a guarantee. External reputation
     checks depend on the user's provider keys and quotas.
-12. **No end-to-end encryption yet.** Identity keys exist, but message signing,
-    key exchange, and encrypted mail delivery are future work.
+12. **E2EE scope.** Only new encrypted messages between personal addresses on the same Elyra server. Shared mail, historical plaintext and external SMTP are outside this scope.
 13. **External scanning reveals URLs.** VirusTotal and Google Safe Browsing
     receive the links extracted from opened messages unless external scanning is
     disabled.
@@ -423,7 +420,7 @@ Before exposing an Elyra server publicly:
 - [ ] Restrict the firewall to SSH, HTTP, and HTTPS.
 - [ ] Publish SPF, DKIM, and DMARC for the relay sending domain.
 - [ ] Use a dedicated relay mailbox or transactional provider.
-- [ ] Add registration and relay rate limiting before public sign-ups.
+- [ ] Verify registration and mail limits behind your reverse proxy.
 - [ ] Back up PostgreSQL and test restores.
 - [ ] Monitor API logs and relay failures.
 - [ ] Decide whether open registration is acceptable for your audience.
@@ -458,6 +455,17 @@ If you suspect a compromise:
 
 Because there is no token revocation list, rotating the JWT secret is the
 fastest way to invalidate all sessions.
+
+## Independent audit preparation
+
+Before commissioning a review, record the exact commit, dependencies, supported
+platforms and test configuration. Use disposable accounts and synthetic mail.
+Include Vault import, locking and recovery, E2EE contact verification and
+delivery, server authorization across organizations, and the Windows signing
+and update process. Agree on a private reporting channel with the reviewer.
+
+Record the reviewer, coverage, exclusions, dates and retest results before
+describing any release as independently audited.
 
 ## Reporting a vulnerability
 
