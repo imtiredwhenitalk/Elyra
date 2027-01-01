@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -17,12 +18,35 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      SIGNPATH_ENABLED: ${{ vars.SIGNPATH_ENABLED || 'false' }}
+      SIGNPATH_PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Check release settings
+        id: settings
+        shell: pwsh
+        env:
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          HAS_UPDATER: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          "updater=$env:HAS_UPDATER" >> $env:GITHUB_OUTPUT
+          if ($env:SIGNPATH_ENABLED -cnotin 'true','false') { throw 'SIGNPATH_ENABLED must be true or false' }
+          if ($env:SIGNPATH_ENABLED -eq 'true') {
+            if ($env:GITHUB_REF -notmatch '^refs/tags/v\d+\.\d+\.\d+$' -and $env:GITHUB_REF -ne 'refs/heads/main') {
+              throw 'SignPath is restricted to main rehearsals and release tags'
+            }
+            foreach ($key in 'ORGANIZATION','PROJECT','POLICY','SIGNPATH_PUBLISHER') {
+              if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) { throw "Missing $key" }
+            }
+            if ($env:HAS_TOKEN -ne 'true') { throw 'Missing SignPath token' }
+          }
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -46,71 +70,149 @@ jobs:
         shell: pwsh
         run: |
           $config = Get-Content "apps/desktop/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
+          if ($env:SIGNPATH_ENABLED -eq 'true' -and $env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$($config.version)") {
+            throw 'Release tag must match the application version'
+          }
           "version=$($config.version)" >> $env:GITHUB_OUTPUT
 
       - name: Install frontend dependencies
         working-directory: apps/desktop
         run: npm ci
 
-      - name: Build desktop bundles
+      - name: Build desktop
         working-directory: apps/desktop
         env:
-          # Optional: bake the production API base into release installers.
-          # Set the repository variable ELYRA_DEFAULT_API_URL to e.g.
-          # https://mail.example.com/api before tagging a release.
           ELYRA_DEFAULT_API_URL: ${{ vars.ELYRA_DEFAULT_API_URL }}
-        run: npm run build
-
-      - name: Build launcher
-        run: cargo build --release -p elyra-launcher
-
-      - name: Collect release assets
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $dist = Join-Path $PWD "dist"
-          New-Item -ItemType Directory -Force -Path $dist | Out-Null
-
-          $candidates = Get-ChildItem -Path $PWD -Recurse -File -Filter "*.msi" |
-            Where-Object { $_.FullName -notmatch "node_modules" } |
-            Sort-Object LastWriteTime -Descending
-          if (-not $candidates) { throw "The desktop build did not produce an MSI." }
-          $msi = $candidates | Select-Object -First 1
-          Copy-Item $msi.FullName (Join-Path $dist "Elyra-latest-x64.msi")
-          Write-Host "MSI: $($msi.FullName)"
-
-          $setup = Get-ChildItem -Path $PWD -Recurse -File -Filter "*-setup.exe" |
-            Where-Object { $_.FullName -notmatch "node_modules" } |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1
-          if ($setup) {
-            Copy-Item $setup.FullName (Join-Path $dist "Elyra-latest-x64-setup.exe")
-            Write-Host "NSIS: $($setup.FullName)"
+          if ($env:SIGNPATH_ENABLED -eq 'true') {
+            npm.cmd run build -- --no-bundle
           } else {
-            Write-Warning "No NSIS installer was produced; the MSI is still published."
+            npm.cmd run build
           }
 
-          $launcher = Get-ChildItem -Path $PWD -Recurse -File -Filter "elyra-launcher.exe" |
-            Where-Object { $_.FullName -notmatch "node_modules" } |
-            Sort-Object LastWriteTime -Descending |
-            Select-Object -First 1
-          if (-not $launcher) { throw "The launcher build did not produce elyra-launcher.exe." }
-          Copy-Item $launcher.FullName (Join-Path $dist "Elyra-Launcher-x64.exe")
-          Write-Host "Launcher: $($launcher.FullName)"
+      - name: Build launcher
+        run: cargo build --locked --release -p elyra-launcher
 
-          $hash = (Get-FileHash (Join-Path $dist "Elyra-latest-x64.msi") -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Elyra-latest-x64.msi" | Set-Content -Encoding ascii (Join-Path $dist "Elyra-latest-x64.msi.sha256")
+      - name: Stage application and launcher
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          if ($env:SIGNPATH_ENABLED -eq 'true') {
+            New-Item -ItemType Directory unsigned-binaries | Out-Null
+            Copy-Item target/release/tauri-app.exe unsigned-binaries/tauri-app.exe
+            Copy-Item target/release/elyra-launcher.exe unsigned-binaries/Elyra-Launcher-x64.exe
+          } else {
+            Copy-Item target/release/elyra-launcher.exe dist/Elyra-Launcher-x64.exe
+          }
 
-          Get-ChildItem $dist | Format-Table Name, Length
+      - name: Upload unsigned binaries
+        if: env.SIGNPATH_ENABLED == 'true'
+        id: binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-binaries-${{ github.run_attempt }}
+          path: unsigned-binaries/
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: SignPath binaries
+        if: env.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: elyra-binaries
+          github-artifact-id: ${{ steps.binaries.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-binaries
+
+      - name: Verify signed binaries
+        if: env.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          ./infrastructure/signpath/Verify.ps1 -Phase binaries -Directory signed-binaries -Publisher $env:SIGNPATH_PUBLISHER
+          Copy-Item signed-binaries/tauri-app.exe target/release/tauri-app.exe -Force
+          Copy-Item signed-binaries/Elyra-Launcher-x64.exe dist/
+
+      - name: Package signed desktop without rebuilding
+        if: env.SIGNPATH_ENABLED == 'true'
+        working-directory: apps/desktop
+        run: npm run tauri -- bundle --bundles msi,nsis
+
+      - name: Collect installers
+        shell: pwsh
+        run: |
+          $dest = 'dist'
+          if ($env:SIGNPATH_ENABLED -eq 'true') {
+            $dest = 'unsigned-installers'
+            New-Item -ItemType Directory $dest | Out-Null
+          }
+          $msi = @(Get-ChildItem target/release/bundle/msi -File -Filter '*.msi')
+          $nsis = @(Get-ChildItem target/release/bundle/nsis -File -Filter '*-setup.exe' -ErrorAction SilentlyContinue)
+          if ($msi.Count -ne 1 -or $nsis.Count -gt 1) { throw 'Missing MSI or ambiguous installer files' }
+          Copy-Item -LiteralPath $msi[0].FullName -Destination "$dest/Elyra-latest-x64.msi"
+          if ($nsis.Count -eq 1) {
+            Copy-Item -LiteralPath $nsis[0].FullName -Destination "$dest/Elyra-latest-x64-setup.exe"
+          } elseif ($env:SIGNPATH_ENABLED -eq 'true') {
+            throw 'Missing NSIS installer for SignPath'
+          }
+
+      - name: Upload unsigned installers
+        if: env.SIGNPATH_ENABLED == 'true'
+        id: installers
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installers-${{ github.run_attempt }}
+          path: unsigned-installers/
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: SignPath installers
+        if: env.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: elyra-installers
+          github-artifact-id: ${{ steps.installers.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installers
+
+      - name: Verify signed installers
+        if: env.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          ./infrastructure/signpath/Verify.ps1 -Phase installers -Directory signed-installers -Publisher $env:SIGNPATH_PUBLISHER
+          Copy-Item signed-installers/Elyra-latest-x64.msi dist/
+          Copy-Item signed-installers/Elyra-latest-x64-setup.exe dist/
+
+      - name: Hash final Windows assets
+        shell: pwsh
+        run: |
+          foreach ($file in @(Get-ChildItem dist -File)) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)" | Set-Content -Encoding ascii "$($file.FullName).sha256"
+          }
 
       - name: Sign updater artifacts and write latest.json
-        if: ${{ env.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        if: steps.settings.outputs.updater == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         working-directory: apps/desktop
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $dist = Join-Path $env:GITHUB_WORKSPACE "dist"
-          $version = "${{ steps.version.outputs.version }}"
+          $version = $env:RELEASE_VERSION
 
           # Accept both real newlines and escaped "\n" sequences in the GitHub secret.
           $env:TAURI_SIGNING_PRIVATE_KEY = ($env:TAURI_SIGNING_PRIVATE_KEY -replace '\\r\\n', "`n" -replace '\\n', "`n")
@@ -126,14 +228,13 @@ jobs:
           foreach ($asset in $assets) {
             if (-not (Test-Path $asset.File)) { throw "Missing installer: $($asset.File)" }
             npm.cmd run tauri -- signer sign --app-version $version $asset.File
+            if ($LASTEXITCODE -ne 0) { throw "Tauri updater signing failed" }
             $signaturePath = "$($asset.File).sig"
             if (-not (Test-Path $signaturePath)) { throw "Signer did not create $signaturePath" }
           }
 
-          $nsisHash = (Get-FileHash (Join-Path $dist "Elyra-latest-x64-setup.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$nsisHash  Elyra-latest-x64-setup.exe" | Set-Content -Encoding ascii (Join-Path $dist "Elyra-latest-x64-setup.exe.sha256")
 
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:GITHUB_REF_NAME
           if (-not $tag.StartsWith("v")) { $tag = "v$version" }
           $assetBase = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$tag"
           $msiSignature = (Get-Content (Join-Path $dist "Elyra-latest-x64.msi.sig") -Raw).Trim()
@@ -194,18 +295,29 @@ jobs:
           }
           Write-Host "Validated latest.json ($($platforms.Count) platform entries) against the embedded updater public key."
 
-      - name: Warn when release is unsigned
-        if: ${{ env.TAURI_SIGNING_PRIVATE_KEY == '' }}
+      - name: Warn when Tauri updater signing is disabled
+        if: steps.settings.outputs.updater != 'true'
         shell: pwsh
         run: |
           Write-Warning "TAURI_SIGNING_PRIVATE_KEY is not configured; publishing without latest.json. In-app updates will work after the first signed release is published."
 
+      - name: Save signed rehearsal for inspection
+        if: env.SIGNPATH_ENABLED == 'true' && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: verified-windows-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Publish GitHub Release
+        if: env.SIGNPATH_ENABLED != 'true' || github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref_name, 'v') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
           name: Elyra ${{ steps.version.outputs.version }}
           generate_release_notes: true
+          body: "[Code signing policy](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/CODE_SIGNING.md)"
           files: |
             dist/Elyra-*
             dist/latest.json

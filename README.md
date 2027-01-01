@@ -1,5 +1,7 @@
 > 🌐 **English** · [Українська](README.ua.md)
 
+[Code signing policy](CODE_SIGNING.md) · [Privacy policy](PRIVACY.md)
+
 <div align="center">
 
 <img src="web/favicon.svg" width="84" height="84" alt="Elyra" />

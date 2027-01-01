@@ -62,7 +62,7 @@ impl Database {
         .execute(&self.0)
         .await?;
 
-        sqlx::query(
+        sqlx::raw_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users (lower(email));
              CREATE TABLE IF NOT EXISTS sync_cursors (
                 user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -92,6 +92,12 @@ impl Database {
         )
         .execute(&self.0)
         .await?;
+        sqlx::raw_sql(include_str!("workspaces.sql"))
+            .execute(&self.0)
+            .await?;
+        sqlx::raw_sql(include_str!("mailboxes.sql"))
+            .execute(&self.0)
+            .await?;
         Ok(())
     }
 }

@@ -8,6 +8,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEPLOY_DIR="$ROOT_DIR/infrastructure/deployment"
+source "$DEPLOY_DIR/domain.sh"
 COMPOSE_FILE="$DEPLOY_DIR/docker-compose.prod.yml"
 ENV_FILE="${ELYRA_ENV_FILE:-$DEPLOY_DIR/.env.prod}"
 
@@ -73,6 +74,14 @@ fi
 
 PROFILE_ARGS=()
 if [[ "$TLS" == "1" ]]; then
+  if ! valid_domain "${ELYRA_DOMAIN:-$(read_env ELYRA_DOMAIN)}"; then
+    echo "TLS requires a valid ELYRA_DOMAIN." >&2
+    exit 78
+  fi
+  if [[ "${WEB_BIND:-$(read_env WEB_BIND)}" != "127.0.0.1" ]]; then
+    echo "TLS requires WEB_BIND=127.0.0.1 behind Caddy." >&2
+    exit 78
+  fi
   PROFILE_ARGS=(--profile tls)
 fi
 

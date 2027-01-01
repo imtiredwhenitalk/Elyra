@@ -2433,6 +2433,19 @@ body[data-theme="oled"] .sender-avatar {
   white-space: nowrap;
 }
 
+.workspace-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.workspace-row code { user-select: all; color: var(--text-muted); font-size: 12px; }
+.workspace-row input { flex: 1 1 190px; min-width: 0; }
+.workspace-members { border-left: 2px solid var(--border); padding-left: 14px; }
+#workspaces { min-width: 0; margin-bottom: 16px; }
+
 .vault-panel [hidden] { display: none !important; }
 .vault-panel fieldset, .vault-panel label {
   display: grid;

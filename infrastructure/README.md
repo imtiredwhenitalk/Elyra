@@ -8,6 +8,13 @@ Docker provides the production website, authenticated Rust API, and shared servi
 - Redis 7 for sessions, queues, and realtime coordination.
 - Mailpit in the development profile for safe local SMTP testing.
 
+## Personal and organization workspaces
+
+Run `python3 infrastructure/deployment/local_stack.py` to validate the isolated
+Compose project or add `--start` to serve the site and API only on loopback.
+See [workspace setup and domain transition](WORKSPACES.md) for role boundaries,
+the local test procedure and the production checklist.
+
 ## Development
 
 1. Copy `infrastructure/docker/.env.example` to `infrastructure/docker/.env`.
