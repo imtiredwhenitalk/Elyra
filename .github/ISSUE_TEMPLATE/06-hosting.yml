@@ -1,0 +1,41 @@
+name: "Self-hosting / Власний сервер"
+description: "Server, Docker, DNS or TLS setup / Налаштування власного сервера"
+title: "[HOSTING] "
+labels: ["question","self-hosted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue / Публічне звернення.** [Report a vulnerability privately / Повідомити про вразливість приватно](https://github.com/imtiredwhenitalk/Elyra/security/advisories/new).
+        No secrets, private email, addresses or raw logs. / Не додавайте секретів, листів, адрес або повних журналів.
+        Do not attach .env files, IPs, real domains or configuration dumps. / Не додавайте .env, IP, реальні домени чи дампи конфігурації.
+  - type: input
+    id: environment
+    attributes:
+      label: "Elyra version and OS / Версія Elyra та ОС"
+      placeholder: "0.8.12 · Windows 11 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Deployment method and component / Спосіб запуску й компонент"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "Which check failed? / Яка перевірка не пройшла?"
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: "Additional context (optional) / Додаткові відомості (необов’язково)"
+  - type: checkboxes
+    id: public-report
+    attributes:
+      label: "Before posting / Перед публікацією"
+      options:
+        - label: "Safe to publish, no vulnerability details or private data. / Без деталей вразливостей і приватних даних."
+          required: true

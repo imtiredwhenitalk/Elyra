@@ -219,7 +219,9 @@ web                     статичний сайт із маркетингом 
 
 OAuth Gmail/Outlook із PKCE доступний для синхронізації IMAP у десктопному застосунку. Далі: SMTP XOAUTH2 для таких облікових записів, фонова синхронізація за розкладом, оновлення в реальному часі через WebSocket і шифрування поштової скриньки на диску. Пакування Flatpak постачається робочим процесом випуску Linux як пакет із контрольною сумою поряд з AppImage і `.deb`.
 
-Слідкуйте за роботою в [`task.md`](task.md), [`changes.md`](changes.md) і локальних файлах [`issues/`](issues/README.md); шаблони для GitHub-записок містяться в [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
+[Приватно повідомити про вразливість](https://github.com/imtiredwhenitalk/Elyra/security/advisories/new) · [Політика безпеки](SECURITY.md) · [Створити публічне звернення](https://github.com/imtiredwhenitalk/Elyra/issues/new/choose)
+
+Слідкуйте за роботою в [`task.md`](task.md), [`changes.md`](changes.md) і локальних файлах [`issues/`](issues/README.md).
 
 ## Участь у розробці
 

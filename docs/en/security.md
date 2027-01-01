@@ -461,8 +461,8 @@ fastest way to invalidate all sessions.
 
 ## Reporting a vulnerability
 
-Do not open a public issue for a security vulnerability. Contact the maintainer
-privately through the repository owner's GitHub profile and include:
+Use [GitHub private reporting](https://github.com/imtiredwhenitalk/Elyra/security/advisories/new).
+Do not post details in a public issue. Read the [security policy](../../SECURITY.md) and include:
 
 - Affected version and component.
 - Reproduction steps or proof of concept.

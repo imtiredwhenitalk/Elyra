@@ -1,0 +1,40 @@
+name: "Bug report / Помилка"
+description: "Unexpected behavior or crash / Збій у роботі Elyra"
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue / Публічне звернення.** [Report a vulnerability privately / Повідомити про вразливість приватно](https://github.com/imtiredwhenitalk/Elyra/security/advisories/new).
+        No secrets, private email, addresses or raw logs. / Не додавайте секретів, листів, адрес або повних журналів.
+  - type: input
+    id: environment
+    attributes:
+      label: "Elyra version and OS / Версія Elyra та ОС"
+      placeholder: "0.8.12 · Windows 11 / Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Steps to reproduce / Як повторити"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "What happened and what did you expect? / Що сталося і що очікували?"
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: "Additional context (optional) / Додаткові відомості (необов’язково)"
+  - type: checkboxes
+    id: public-report
+    attributes:
+      label: "Before posting / Перед публікацією"
+      options:
+        - label: "Safe to publish, no vulnerability details or private data. / Без деталей вразливостей і приватних даних."
+          required: true
