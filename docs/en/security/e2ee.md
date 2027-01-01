@@ -4,13 +4,11 @@
 
 ## Status
 
-This document defines the initial protocol direction for Elyra Issue #6.
-It is an architecture specification, not a claim that E2EE is implemented or
-production-ready.
-
-The current `elyra-crypto` AES-256-GCM primitive encrypts local test data only.
-It does not perform identity verification, key agreement, message authentication
-between users, or secure mail delivery.
+This is the original design proposal for Issue #6. The sections below describe
+design goals. See the [current security model](../security.md) for implementation
+status. Personal Hosted Mail on one Elyra server supports signed, encrypted
+subjects and bodies with manual contact verification. Shared mail and external
+SMTP remain outside that scope. Independent review is pending.
 
 ## Goals
 
