@@ -209,7 +209,9 @@ In 0.5.0, errors are logged locally after redaction, advanced filters run entire
 
 Gmail/Outlook OAuth with PKCE is available for desktop IMAP and SMTP (XOAUTH2). Next up: scheduled background sync intervals, mailbox encryption at rest, and deeper provider API support. Flatpak packaging ships from the Linux release workflow as a checksummed bundle alongside the AppImage and `.deb`.
 
-Track work in [`task.md`](task.md), [`changes.md`](changes.md), and the local [`issues/`](issues/README.md) files; GitHub issue templates are in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
+[Report a vulnerability privately](https://github.com/imtiredwhenitalk/Elyra/security/advisories/new) · [Security policy](SECURITY.md) · [Open a public issue](https://github.com/imtiredwhenitalk/Elyra/issues/new/choose)
+
+Track work in [`task.md`](task.md), [`changes.md`](changes.md) and the local [`issues/`](issues/README.md) files.
 
 ## Contributing
 

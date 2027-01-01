@@ -1,5 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Report a vulnerability privately / Приватно повідомити про вразливість
+    url: https://github.com/imtiredwhenitalk/Elyra/security/advisories/new
+    about: Use this private channel for security or privacy concerns. Не публікуйте деталі в Issues.
   - name: Documentation
     url: https://github.com/imtiredwhenitalk/Elyra/tree/main/docs
     about: Read the English or Ukrainian documentation before opening an issue.
