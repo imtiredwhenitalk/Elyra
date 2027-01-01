@@ -1,0 +1,6 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <msi-file path="Elyra-latest-x64.msi"><authenticode-sign/></msi-file>
+    <pe-file path="Elyra-latest-x64-setup.exe"><authenticode-sign/></pe-file>
+  </zip-file>
+</artifact-configuration>
